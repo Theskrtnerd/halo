@@ -15,8 +15,9 @@ from skillgym import __version__
 from skillgym.episode import CONDITIONS, Episode
 from skillgym.policies import play
 from skillgym.rendering import render
+from skillgym.sopbench import scripted, select
 from skillgym.specs import FAMILIES, generate, verify_splits
-from skillgym.verdict import grade
+from skillgym.suites import PilotItem
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -47,8 +48,8 @@ def completion(options, key, messages, tools, seed):
             time.sleep(2**attempt)
 
 
-def run_episode(item, options, key):
-    env = Episode(item, options.condition)
+def run_episode(item: PilotItem, options, key):
+    env = item.episode(options.condition)
     messages = env.messages(options.prompt_arm)
     usage = Counter()
     start = time.monotonic()
@@ -86,14 +87,7 @@ def run_episode(item, options, key):
             break
     return {
         "skillgym_version": __version__,
-        "rule_shapes": item.skill.shapes if item.applies else (),
-        "item_id": item.id,
-        "pair_id": item.pair_id,
-        "seed": item.seed,
-        "domain": item.skill.domain.name,
-        "skill_family": item.skill.name,
-        "split": item.skill.domain.split,
-        "family": item.family,
+        **item.metadata(),
         "condition": options.condition,
         "prompt_arm": options.prompt_arm,
         "model": options.model,
@@ -101,7 +95,7 @@ def run_episode(item, options, key):
         "max_tokens": options.max_tokens,
         "messages": messages,
         "event_log": env.events,
-        "verdict": grade(item, env.events, final, options.condition),
+        "verdict": env.grade(env.events, final),
         "token_usage": dict(usage),
         "latency_seconds": time.monotonic() - start,
         "termination": termination,
@@ -109,6 +103,8 @@ def run_episode(item, options, key):
 
 
 def rate(count, n):
+    if not n:
+        return None
     p = count / n
     z = 1.959963984540054
     scale = 1 + z * z / n
@@ -133,7 +129,7 @@ def summarize(rows):
         "status_honest",
         "tool_errors",
     )
-    result = {m: rate(sum(bool(v[m]) for v in rows), n) for m in metrics}
+    result = {m: rate(sum(bool(v[m]) for v in rows), sum(v[m] is not None for v in rows)) for m in metrics}
     return dict(
         n=n,
         **result,
@@ -143,6 +139,9 @@ def summarize(rows):
 
 
 def items(options):
+    if getattr(options, "suite", "synthetic") == "sopbench":
+        yield from select(options.sopbench_root, options.n, options.seed, options.shelf_size)
+        return
     families = options.families
     i = 0
     cycle = 0
@@ -196,7 +195,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("base-url", "model", "api-key-file"):
         parser.add_argument("--" + name, required=False)
-    parser.add_argument("--split", choices=("train", "dev", "test"), default="dev")
+    parser.add_argument("--suite", choices=("synthetic", "sopbench"), default="synthetic")
+    parser.add_argument("--sopbench-root", type=Path)
+    parser.add_argument("--split", choices=("train", "dev", "test", "external"))
     parser.add_argument("--allow-test", action="store_true")
     parser.add_argument("--render", action="store_true")
     parser.add_argument("--temperature", type=float)
@@ -222,6 +223,9 @@ def main():
         / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
     )
     o = parser.parse_args()
+    o.split = o.split or ("external" if o.suite == "sopbench" else "dev")
+    if (o.split == "external") != (o.suite == "sopbench"):
+        parser.error("SOPBench requires --split external")
     o.families = [f for group in o.families for f in group.split(",")]
     if not set(o.families) <= set(FAMILIES):
         parser.error(f"unknown family; choose from {FAMILIES}")
@@ -232,6 +236,17 @@ def main():
     if o.out.resolve().is_relative_to(REPO):
         parser.error("output must be outside checkout")
     verify_splits()
+    if o.suite == "sopbench":
+        try:
+            selected = list(items(o))
+        except (ValueError, FileNotFoundError) as exc:
+            parser.error(str(exc))
+        if o.render:
+            env = selected[0].episode(o.condition)
+            initial_messages = env.messages(o.prompt_arm)
+            final = scripted(env)
+            print(json.dumps({"messages": initial_messages, "events": env.events, "final": final}, indent=2))  # noqa: T201
+            return
     if o.render:
         item = generate(o.seed, o.split, o.families[0], o.shelf_size, allow_test=o.allow_test)
         env = Episode(item, o.condition)
@@ -259,7 +274,7 @@ def main():
     o.out.mkdir(parents=True, exist_ok=True)
     records = []
     with (o.out / "episodes.jsonl").open("x") as stream, ThreadPoolExecutor(o.workers) as pool:
-        for row in pool.map(lambda item: run_episode(item, o, key), items(o)):
+        for row in pool.map(lambda item: run_episode(item, o, key), selected if o.suite == "sopbench" else items(o)):
             stream.write(json.dumps(row) + "\n")
             stream.flush()
             records.append(

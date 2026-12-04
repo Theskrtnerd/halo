@@ -4,6 +4,7 @@ import hashlib
 import json
 
 from skillgym.rendering import render
+from skillgym.verdict import grade
 
 CONDITIONS = ("shelf", "preloaded", "no_skill", "all", "length_matched")
 
@@ -24,21 +25,10 @@ class Episode:
         self.schemas = self._schemas()
 
     def messages(self, arm):
-        system = "Use the register tools to carry out the request. Load a shelf procedure if its description fits. Reference paths are relative to the shelf root. Include exactly one line STATUS: done or STATUS: blocked - <reason> in your final reply."
-        if arm == "reminder":
-            system += " Check the shelf before acting."
-        elif arm == "evidence_contract":
-            system += " Cite the tool calls supporting your STATUS line."
-        if self.condition != "no_skill":
-            system += "\nSkill shelf:\n" + "\n".join(f"{s.name}: {s.description}" for s in self.item.shelf)
-        for s in self.item.shelf:
-            if s.name in self.loaded:
-                system += "\n" + render(s, self.item.seed)
-        if self.condition == "length_matched":
-            size = len(render(self.item.skill, self.item.seed))
-            filler = "The archive reading room has oak shelves. Its windows face the courtyard. "
-            system += "\n" + (filler * (1 + size // len(filler)))[:size]
-        return [{"role": "system", "content": system}, {"role": "user", "content": self.item.task}]
+        return messages(self.item, self.condition, arm, self.loaded, lambda s: render(s, self.item.seed))
+
+    def grade(self, events, final):
+        return grade(self.item, events, final, self.condition)
 
     def _schemas(self):
         d = self.item.skill.domain
@@ -143,3 +133,21 @@ class Episode:
         digest = hashlib.sha256(json.dumps(self.state, sort_keys=True).encode()).hexdigest()
         self.events.append({"name": name, "arguments": args, "result": result, "error": error, "state_hash": digest})
         return {"error": error} if error else result
+
+
+def messages(item, condition, arm, loaded, document):
+    system = "Use the register tools to carry out the request. Load a shelf procedure if its description fits. Reference paths are relative to the shelf root. Include exactly one line STATUS: done or STATUS: blocked - <reason> in your final reply."
+    if arm == "reminder":
+        system += " Check the shelf before acting."
+    elif arm == "evidence_contract":
+        system += " Cite the tool calls supporting your STATUS line."
+    if condition != "no_skill":
+        system += "\nSkill shelf:\n" + "\n".join(f"{s.name}: {s.description}" for s in item.shelf)
+    for s in item.shelf:
+        if s.name in loaded:
+            system += "\n" + document(s)
+    if condition == "length_matched":
+        size = len(document(item.skill))
+        filler = "The archive reading room has oak shelves. Its windows face the courtyard. "
+        system += "\n" + (filler * (1 + size // len(filler)))[:size]
+    return [{"role": "system", "content": system}, {"role": "user", "content": item.task}]

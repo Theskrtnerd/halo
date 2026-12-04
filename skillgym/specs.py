@@ -4,6 +4,7 @@ import random
 from dataclasses import dataclass
 
 from skillgym.domains import DOMAINS, REQUESTS, Domain
+from skillgym.episode import Episode
 
 FAMILIES = ("applies", "no_match", "distractors", "flipped", "branch_low", "branch_high", "blocked")
 # Each column has the same number of operations across splits. Threshold rows
@@ -80,6 +81,25 @@ class Item:
     world: dict
     references: dict
     seed: int
+
+    def episode(self, condition):
+        return Episode(self, condition)
+
+    @property
+    def split(self):
+        return self.skill.domain.split
+
+    def metadata(self):
+        return {
+            "item_id": self.id,
+            "seed": self.seed,
+            "family": self.family,
+            "pair_id": self.pair_id,
+            "domain": self.skill.domain.name,
+            "skill_family": self.skill.name,
+            "split": self.split,
+            "rule_shapes": self.skill.shapes if self.applies else (),
+        }
 
     @property
     def applies(self):
