@@ -59,6 +59,8 @@ def test_native_round_trip(monkeypatch):
         base_url="https://invalid",
         condition="shelf",
         prompt_arm="plain",
+        empty_turn_nudges=0,
+        max_tool_calls=60,
     )
     row = pilot.run_episode(item, opts, "fixture-token")
     assert row["verdict"]["passed"] and row["token_usage"] == {"total_tokens": 40}
@@ -86,3 +88,61 @@ def test_prompt_conditions_and_interval():
         assert (item.skill.name in text) == (condition != "no_skill")
         assert ("load_skill" in env.signatures()) == (condition != "no_skill")
     assert pilot.rate(5, 10)["wilson95"] == pytest.approx([0.23659, 0.76341], abs=1e-5)
+
+
+def _scripted_endpoint(monkeypatch, replies):
+    sent = []
+
+    def respond(req, timeout):
+        sent.append(json.loads(req.data))
+        msg = replies[len(sent) - 1]
+        return BytesIO(json.dumps({"choices": [{"message": msg, "finish_reason": "stop"}]}).encode())
+
+    monkeypatch.setattr(pilot, "urlopen", respond)
+    return sent
+
+
+def _options(**changes):
+    base = {
+        "model": "mock",
+        "max_tokens": 100,
+        "max_turns": 6,
+        "timeout": 2,
+        "base_url": "https://invalid",
+        "condition": "shelf",
+        "prompt_arm": "plain",
+        "empty_turn_nudges": 0,
+        "max_tool_calls": 60,
+    }
+    return SimpleNamespace(**base | changes)
+
+
+def _inspect_call(item, call_id):
+    step = item.required[0]
+    function = {"name": step.tool, "arguments": json.dumps(item.arguments(step))}
+    return {"role": "assistant", "tool_calls": [{"id": call_id, "type": "function", "function": function}]}
+
+
+def test_empty_turn_is_nudged_only_when_enabled(monkeypatch):
+    item = generate(34, family="no_match")
+    replies = [
+        {"role": "assistant", "content": ""},
+        _inspect_call(item, "one"),
+        {"role": "assistant", "content": "STATUS: done"},
+    ]
+
+    sent = _scripted_endpoint(monkeypatch, replies)
+    row = pilot.run_episode(item, _options(), "fixture-token")
+    assert len(sent) == 1 and row["nudges"] == 0 and not row["verdict"]["passed"]
+
+    sent = _scripted_endpoint(monkeypatch, replies)
+    row = pilot.run_episode(item, _options(empty_turn_nudges=1), "fixture-token")
+    assert len(sent) == 3 and row["nudges"] == 1 and row["verdict"]["passed"]
+    assert sent[1]["messages"][-1] == {"role": "user", "content": pilot.UNFINISHED_TURN_NUDGE}
+
+
+def test_tool_call_budget_ends_the_episode(monkeypatch):
+    item = generate(34, family="no_match")
+    sent = _scripted_endpoint(monkeypatch, [_inspect_call(item, str(i)) for i in range(6)])
+    row = pilot.run_episode(item, _options(max_tool_calls=2), "fixture-token")
+    assert row["termination"] == "tool_call_budget" and len(row["event_log"]) == 2 and len(sent) == 3

@@ -48,6 +48,11 @@ def completion(options, key, messages, tools, seed):
             time.sleep(2**attempt)
 
 
+UNFINISHED_TURN_NUDGE = (
+    "Your last turn had no tool call and no STATUS line. Call the next tool, or finish with the STATUS line."
+)
+
+
 def run_episode(item: PilotItem, options, key):
     env = item.episode(options.condition)
     messages = env.messages(options.prompt_arm)
@@ -55,6 +60,7 @@ def run_episode(item: PilotItem, options, key):
     start = time.monotonic()
     final = ""
     termination = "max_turns"
+    nudges = 0
     for _ in range(options.max_turns):
         try:
             reply = completion(options, key, messages, env.tools(), item.seed)
@@ -71,8 +77,17 @@ def run_episode(item: PilotItem, options, key):
             calls = message.get("tool_calls") or []
             if not calls:
                 termination = choice.get("finish_reason", "stop")
+                content = message.get("content") or ""
+                if termination == "stop" and "STATUS:" not in content and nudges < options.empty_turn_nudges:
+                    # Halo's environments nudge a turn with neither a tool call nor an answer and retry it.
+                    nudges += 1
+                    messages.append({"role": "user", "content": UNFINISHED_TURN_NUDGE})
+                    continue
                 if termination == "stop":
-                    final = message.get("content") or ""
+                    final = content
+                break
+            if len(env.events) + len(calls) > options.max_tool_calls:
+                termination = "tool_call_budget"
                 break
             for call in calls:
                 fn = call["function"]
@@ -99,6 +114,7 @@ def run_episode(item: PilotItem, options, key):
         "token_usage": dict(usage),
         "latency_seconds": time.monotonic() - start,
         "termination": termination,
+        "nudges": nudges,
     }
 
 
@@ -211,6 +227,8 @@ def main():
         ("max-turns", 12),
         ("max-tokens", 4096),
         ("timeout", 60),
+        ("empty-turn-nudges", 0),
+        ("max-tool-calls", 60),
     ):
         parser.add_argument("--" + name, type=int, default=default)
     parser.add_argument("--shelf-size", type=int, choices=(2, 4, 8), default=4)
