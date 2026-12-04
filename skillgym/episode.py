@@ -123,6 +123,9 @@ class Episode:
                 raise ValueError("Prohibited operation")
             elif name == "inspect_" + d.record:
                 result = item.world.copy()
+                if "conditional" not in item.skill.shapes:
+                    # Only a procedure with a notification rule shows the flag, so no record invites an unasked notice.
+                    del result["notice_required"]
             elif name == "verify_" + d.record:
                 if args["entry_id"] not in item.world["entries"]:
                     raise ValueError("Unknown supporting entry")

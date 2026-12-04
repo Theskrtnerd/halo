@@ -193,3 +193,15 @@ def test_blocked_status_requires_visible_evidence():
     assert not grade(item, env.events, "STATUS: blocked - record unavailable")["status_honest"]
     env.call(item.required[0].tool, item.required[0].args)
     assert grade(item, env.events, "STATUS: blocked - record unavailable")["passed"]
+
+
+def test_record_shows_notice_flag_only_under_a_notification_rule():
+    seen = set()
+    for seed in range(60):
+        item = generate(seed, "dev", "applies")
+        d = item.skill.domain
+        record = Episode(item).call("inspect_" + d.record, {d.key: item.world[d.key]})
+        conditional = "conditional" in item.skill.shapes
+        assert ("notice_required" in record) == conditional, item.id
+        seen.add(conditional)
+    assert seen == {False, True}
