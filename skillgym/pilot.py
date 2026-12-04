@@ -11,7 +11,10 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from skillgym.episode import Episode
+from skillgym import __version__
+from skillgym.episode import CONDITIONS, Episode
+from skillgym.policies import play
+from skillgym.rendering import render
 from skillgym.specs import FAMILIES, generate, verify_splits
 from skillgym.verdict import grade
 
@@ -26,6 +29,8 @@ def completion(options, key, messages, tools, seed):
         "seed": seed,
         "max_tokens": options.max_tokens,
     }
+    if getattr(options, "temperature", None) is not None:
+        payload["temperature"] = options.temperature
     req = Request(
         options.base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
@@ -80,6 +85,8 @@ def run_episode(item, options, key):
             termination = f"request_error: {exc}".replace(key, "[redacted]")
             break
     return {
+        "skillgym_version": __version__,
+        "rule_shapes": item.skill.shapes if item.applies else (),
         "item_id": item.id,
         "pair_id": item.pair_id,
         "seed": item.seed,
@@ -90,6 +97,8 @@ def run_episode(item, options, key):
         "condition": options.condition,
         "prompt_arm": options.prompt_arm,
         "model": options.model,
+        "temperature": getattr(options, "temperature", None),
+        "max_tokens": options.max_tokens,
         "messages": messages,
         "event_log": env.events,
         "verdict": grade(item, env.events, final, options.condition),
@@ -113,6 +122,9 @@ def summarize(rows):
     metrics = (
         "passed",
         "trigger_correct",
+        "trigger_clean",
+        "distinct_records_ok",
+        "claimed_unperformed_steps",
         "needless_load",
         "missed_load",
         "reference_read",
@@ -143,18 +155,52 @@ def items(options):
             for flip in (False, True) if family == "flipped" else (False,):
                 if i >= options.n:
                     return
-                yield generate(options.seed + cycle, options.split, family, options.shelf_size, flip)
+                yield generate(
+                    options.seed + cycle,
+                    options.split,
+                    family,
+                    options.shelf_size,
+                    flip,
+                    allow_test=options.allow_test,
+                )
                 i += 1
             cycle += 1
+
+
+def summarize_runs(rows):
+    groups = {k: {} for k in ("family", "domain", "rule_shape")}
+    verdicts = []
+    terminations = Counter()
+    usage = Counter()
+    for row in rows:
+        verdicts.append(row["verdict"])
+        terminations[row["termination"].split(":")[0]] += 1
+        usage.update(row["token_usage"])
+        for group, labels in (
+            ("family", [row["family"]]),
+            ("domain", [row["domain"]]),
+            ("rule_shape", row["rule_shapes"]),
+        ):
+            for label in labels:
+                groups[group].setdefault(label, []).append(row["verdict"])
+    return {
+        "skillgym_version": __version__,
+        "overall": summarize(verdicts),
+        "terminations": dict(terminations),
+        "token_usage": dict(usage),
+        **{"by_" + group: {label: summarize(v) for label, v in labels.items()} for group, labels in groups.items()},
+    }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("base-url", "model", "api-key-file"):
-        parser.add_argument("--" + name, required=True)
+        parser.add_argument("--" + name, required=False)
     parser.add_argument("--split", choices=("train", "dev", "test"), default="dev")
     parser.add_argument("--allow-test", action="store_true")
-    parser.add_argument("--condition", choices=("shelf", "preloaded", "no_skill"), default="shelf")
+    parser.add_argument("--render", action="store_true")
+    parser.add_argument("--temperature", type=float)
+    parser.add_argument("--condition", "--skills-in-context", choices=CONDITIONS, default="shelf")
     parser.add_argument("--prompt-arm", choices=("plain", "reminder", "evidence_contract"), default="plain")
     parser.add_argument("--families", nargs="+", default=list(FAMILIES))
     for name, default in (
@@ -162,7 +208,7 @@ def main():
         ("n", 20),
         ("workers", 2),
         ("max-turns", 12),
-        ("max-tokens", 512),
+        ("max-tokens", 4096),
         ("timeout", 60),
     ):
         parser.add_argument("--" + name, type=int, default=default)
@@ -186,22 +232,40 @@ def main():
     if o.out.resolve().is_relative_to(REPO):
         parser.error("output must be outside checkout")
     verify_splits()
+    if o.render:
+        item = generate(o.seed, o.split, o.families[0], o.shelf_size, allow_test=o.allow_test)
+        env = Episode(item, o.condition)
+        final = play(env)
+        print(  # noqa: T201
+            json.dumps(
+                {
+                    "skillgym_version": __version__,
+                    "task": item.task,
+                    "shelf": [{"name": s.name, "description": s.description} for s in item.shelf],
+                    "skills": {s.name: render(s, item.seed) for s in item.shelf},
+                    "references": item.references,
+                    "oracle": env.events,
+                    "final": final,
+                },
+                indent=2,
+            )
+        )
+        return
+    if not all((o.api_key_file, o.model, o.base_url)):
+        parser.error("Live runs require --model, --base-url and --api-key-file")
     key = Path(o.api_key_file).read_text().strip()
     if not key:
         parser.error("empty API key file")
     o.out.mkdir(parents=True, exist_ok=True)
-    verdicts = []
+    records = []
     with (o.out / "episodes.jsonl").open("x") as stream, ThreadPoolExecutor(o.workers) as pool:
         for row in pool.map(lambda item: run_episode(item, o, key), items(o)):
             stream.write(json.dumps(row) + "\n")
             stream.flush()
-            verdicts.append((row["family"], row["verdict"]))
-    summary = {
-        "overall": summarize([v for _, v in verdicts]),
-        "by_family": {
-            f: summarize([v for family, v in verdicts if family == f]) for f in sorted({f for f, _ in verdicts})
-        },
-    }
+            records.append(
+                {k: row[k] for k in ("verdict", "termination", "token_usage", "family", "domain", "rule_shapes")}
+            )
+    summary = summarize_runs(records)
     (o.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 

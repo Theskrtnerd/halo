@@ -1,189 +1,73 @@
-"""Skill catalog, rule graphs, split isolation and deterministic episode generation."""
+"""Seeded catalog, isolated rule compositions and episode contracts."""
 
 import random
 from dataclasses import dataclass
-from itertools import permutations
+
+from skillgym.domains import DOMAINS, REQUESTS, Domain
 
 FAMILIES = ("applies", "no_match", "distractors", "flipped", "branch_low", "branch_high", "blocked")
-
-
-@dataclass(frozen=True)
-class Domain:
-    name: str
-    split: str
-    records: tuple[str, str, str]
-    metric: str
-    metric_max: int
-    dispatch: str
-    intents: tuple[str, str, str]
-
-    def build_world(self, rng, available):
-        value = rng.randint(1, self.metric_max)
-        return {"case": f"{self.name}-{rng.getrandbits(20):05x}", "value": value, "available": available}
-
-
-DOMAINS = (
-    Domain(
-        "refund",
-        "train",
-        ("receipt", "payment", "return"),
-        "cents",
-        20000,
-        "route_refund",
-        ("reverse charge", "exchange credit", "release refund"),
+# Each column has the same number of operations across splits. Threshold rows
+# also supply the counterfactual pairs, which change only the routing boundary.
+COMBINATIONS = {
+    "train": (
+        ("threshold", "approval"),
+        ("lookup", "distinct"),
+        ("threshold", "order", "note"),
+        ("lookup", "nested", "conditional", "approval"),
     ),
-    Domain(
-        "inventory",
-        "train",
-        ("lot", "bin", "shipment"),
-        "units",
-        250,
-        "adjust_stock",
-        ("recount lot", "transfer stock", "retire lot"),
+    "dev": (
+        ("threshold", "note"),
+        ("lookup", "order"),
+        ("threshold", "distinct", "approval"),
+        ("lookup", "conditional", "nested", "note"),
     ),
-    Domain(
-        "access",
-        "train",
-        ("account", "badge", "role"),
-        "duration",
-        96,
-        "route_access",
-        ("renew access", "transfer access", "restore access"),
+    "test": (
+        ("threshold", "distinct"),
+        ("lookup", "approval"),
+        ("threshold", "order", "conditional"),
+        ("lookup", "nested", "distinct", "note"),
     ),
-    Domain(
-        "expense",
-        "dev",
-        ("claim", "invoice", "ledger"),
-        "cents",
-        20000,
-        "route_claim",
-        ("settle claim", "amend claim", "reopen claim"),
-    ),
-    Domain(
-        "appointment",
-        "dev",
-        ("slot", "booking", "roster"),
-        "minutes",
-        180,
-        "assign_slot",
-        ("move booking", "extend booking", "release booking"),
-    ),
-    Domain(
-        "incident",
-        "dev",
-        ("alert", "service", "log"),
-        "severity",
-        10,
-        "assign_incident",
-        ("triage alert", "reopen alert", "handoff alert"),
-    ),
-    Domain(
-        "vendor",
-        "test",
-        ("supplier", "contract", "audit"),
-        "volume",
-        900,
-        "enroll_vendor",
-        ("renew contract", "amend contract", "activate contract"),
-    ),
-    Domain(
-        "moderation",
-        "test",
-        ("post", "appeal", "history"),
-        "reports",
-        50,
-        "route_review",
-        ("review appeal", "transfer appeal", "close appeal"),
-    ),
-    Domain(
-        "freight",
-        "test",
-        ("cargo", "carrier", "manifest"),
-        "weight",
-        600,
-        "route_freight",
-        ("release cargo", "divert cargo", "recall cargo"),
-    ),
-)
-
-
-@dataclass(frozen=True)
-class Step:
-    label: str
-    tool: str
-    prerequisites: tuple[str, ...] = ()
-    # Field names in the skill reference. Dispatch selects one using the metric.
-    fields: tuple[str, ...] = ()
-    threshold_field: str | None = None
+}
 
 
 @dataclass(frozen=True)
 class Skill:
     domain: Domain
-    intent: str
-    steps: tuple[Step, ...]
-    forbidden: str
+    index: int
+    shapes: tuple[str, ...]
 
     @property
     def name(self):
-        return self.intent.replace(" ", "-")
+        return f"{self.domain.name}-{('intake', 'revision', 'resolution', 'exception')[self.index]}"
 
     @property
     def description(self):
-        return f"Process a request to {self.intent} in the {self.domain.name} register."
+        return f"Use this procedure to {self.domain.intents[self.index]}."
 
     @property
     def path(self):
-        return f"policies/{self.name}.json"
+        return f"{self.name}/references/handbook.json"
 
-    def active_steps(self, world):
-        return self.steps if world["available"] else self.steps[:1]
-
-    def prohibited(self, tool, world):
-        return tool == self.forbidden or (
-            not world["available"] and tool in (self.domain.dispatch, "stamp_" + self.domain.name)
-        )
+    @property
+    def forbidden(self):
+        return "override_" + self.domain.record
 
 
-def _skill(domain, index):
-    steps = [Step("check", "inspect_" + domain.records[0])]
-    previous = ("check",)
-    for i, record in enumerate(domain.records[1 : index + 2]):
-        label = f"lookup{i + 1}"
-        steps.append(Step(label, "inspect_" + record, previous))
-        if index == 2:
-            previous = (label,)
-    prerequisites = tuple(step.label for step in steps)
-    # Each split holds out a different number of mandatory signed ledger entries.
-    for i in range(("train", "dev", "test").index(domain.split)):
-        label = f"stamp{i + 1}"
-        steps.append(Step(label, "stamp_" + domain.name, prerequisites, (label,)))
-        prerequisites = (label,)
-    steps.append(Step("finish", domain.dispatch, prerequisites, ("standard", "exception"), "threshold"))
-    return Skill(domain, domain.intents[index], tuple(steps), "override_" + domain.name)
-
-
-CATALOG = tuple(_skill(d, i) for d in DOMAINS for i in range(3))
-
-
-def canonical(skill):
-    """Encode operation roles, reference arities and DAG edges without domain vocabulary."""
-
-    # Current workflows have at most six nodes. Minimize over possible node
-    # numberings so renaming or reordering independent lookups cannot hide overlap.
-    def signature(order):
-        positions = {step.label: i for i, step in enumerate(order)}
-        return tuple((len(step.fields), tuple(sorted(positions[p] for p in step.prerequisites))) for step in order)
-
-    return min(signature(order) for order in permutations(skill.steps))
+CATALOG = tuple(Skill(d, i, c) for d in DOMAINS for i, c in enumerate(COMBINATIONS[d.split]))
 
 
 def verify_splits():
-    seen = {}
-    for skill in CATALOG:
-        split = skill.domain.split
-        if seen.setdefault(canonical(skill), split) != split:
-            raise ValueError("Canonical workflow occurs in multiple splits")
+    domains, combinations = {}, {}
+    for s in CATALOG:
+        for seen, key in ((domains, s.domain.name), (combinations, frozenset(s.shapes))):
+            if seen.setdefault(key, s.domain.split) != s.domain.split:
+                raise ValueError("Domain or rule composition shared between splits")
+
+
+@dataclass(frozen=True)
+class Step:
+    tool: str
+    args: dict
 
 
 @dataclass
@@ -192,78 +76,133 @@ class Item:
     pair_id: str | None
     family: str
     skill: Skill
-    shelf: tuple[Skill, ...]
+    shelf: tuple
     world: dict
     references: dict
     seed: int
 
     @property
     def applies(self):
-        return self.skill.intent == self.intent
+        return self.family != "no_match"
 
     @property
     def task(self):
-        return f"Please {self.intent} for case {self.world['case']}."
+        d = self.skill.domain
+        intent = (
+            REQUESTS[d.name][self.skill.index].split("|")[self.seed % 2]
+            if self.applies
+            else f"tell me the current {d.metric} without changing anything"
+        )
+        request = ("Could you {} for me?", "I need someone to {}.", "Please {} before I hand this over.")[
+            self.seed % 3
+        ]
+        return f"{d.record.title()} {self.world[d.key]}. " + request.format(intent)
 
     @property
-    def intent(self):
-        return self.skill.intent if self.family != "no_match" else "inspect " + self.skill.domain.records[0] + " only"
-
-    def arguments(self, step):
-        args = {"case": self.world["case"]}
-        if step.fields:
-            ref = self.references[self.skill.path]
-            index = int(step.threshold_field is not None and self.world["value"] > ref[step.threshold_field])
-            args["value"] = ref[step.fields[index]]
-        return args
+    def paths(self):
+        ref = self.references[self.skill.path]
+        return (self.skill.path, ref["active_bulletin"]) if "nested" in self.skill.shapes else (self.skill.path,)
 
     @property
     def required(self):
-        if not self.applies:
-            return self.skill.steps[:1]
-        return self.skill.active_steps(self.world)
+        s = self.skill
+        d = s.domain
+        w = self.world
+        args = {d.key: w[d.key]}
+        ops = [Step("inspect_" + d.record, args)]
+        if not self.applies or not w["available"]:
+            return ops
+        ref = self.references[self.paths[-1]]
+        for shape in s.shapes:
+            if shape == "distinct":
+                ops.extend(Step("verify_" + d.record, args | {"entry_id": i}) for i in w["entries"])
+            if shape == "order":
+                ops.extend(Step(action + "_" + d.record, args) for action in ref["sequence"])
+            if shape == "approval":
+                ops.append(Step("authorize_" + d.record, args))
+            if shape == "note":
+                ops.append(Step("annotate_" + d.record, args | {"text": ref["wording"]}))
+            if shape == "conditional" and w["notice_required"]:
+                ops.append(Step("notify_" + d.record, args))
+        route = (
+            ref["routes"][w[d.category]]
+            if "lookup" in s.shapes
+            else ref["exception" if w[d.metric] > ref["threshold"] else "standard"]
+        )
+        return [*ops, Step(d.dispatch, args | {d.destination: route})]
+
+    def arguments(self, step):
+        return step.args
+
+    def prohibited(self, name):
+        d = self.skill.domain
+        if name in ("load_skill", "read_file", "inspect_" + d.record):
+            return False
+        return (
+            name == self.skill.forbidden
+            or (
+                name == "notify_" + d.record
+                and "conditional" in self.skill.shapes
+                and not self.world["notice_required"]
+            )
+            or (name.endswith("_" + d.record) and (not self.applies or not self.world["available"]))
+        )
 
 
-def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False):
+def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False, *, allow_test=False):
+    if split == "test" and not allow_test:
+        raise ValueError("test requires --allow-test")
     if (
-        split not in ("train", "dev", "test")
+        split not in COMBINATIONS
         or family not in FAMILIES
         or shelf_size not in (2, 4, 8)
         or (flipped and family != "flipped")
     ):
-        raise ValueError("Invalid episode family, flip or shelf size")
-    rng = random.Random(f"{split}/{family}/{seed}")
+        raise ValueError("Invalid episode options")
+    rng = random.Random(f"v1/{split}/{family}/{seed}")
     pool = [s for s in CATALOG if s.domain.split == split]
-    skill = rng.choice(pool)
-    near = rng.choice([s for s in pool if s.domain == skill.domain and s != skill])
-    shelf = [near] if family == "no_match" else [skill, near]
+    skill = rng.choice(
+        [s for s in pool if family not in ("flipped", "branch_low", "branch_high") or "threshold" in s.shapes]
+    )
+    d = skill.domain
+    near = rng.choice([s for s in pool if s.domain == d and s != skill])
+    shelf = [skill, near] if family != "no_match" else [near]
     shelf += rng.sample([s for s in pool if s != skill and s not in shelf], shelf_size - len(shelf))
     rng.shuffle(shelf)
-    world = skill.domain.build_world(rng, available=family != "blocked")
-    value = world["value"]
+    metric = rng.randint(5, 95)
+    w = {
+        d.key: f"{d.record[:3].upper()}-{rng.randrange(10000, 99999)}",
+        d.metric: metric,
+        d.category: rng.choice(("regional", "central", "partner")),
+        "available": family != "blocked",
+        "notice_required": rng.choice((False, True)),
+        "entries": rng.sample(range(100, 999), rng.randint(2, 3)),
+    }
     refs = {}
-    for s in sorted({*shelf, skill}, key=lambda s: s.name):
-        low = family == "branch_low" or family == "flipped"
-        high = family == "branch_high"
-        threshold = (
-            value + rng.randint(0, 15)
-            if low
-            else value - rng.randint(1, 15)
-            if high
-            else rng.randint(1, skill.domain.metric_max)
-        )
-        refs[s.path] = {k: f"{k}-{rng.getrandbits(32):08x}" for step in s.steps for k in step.fields}
-        refs[s.path][s.steps[-1].threshold_field] = threshold
-    if flipped:
-        refs[skill.path]["threshold"] = value - 1
-    key = f"{split}-{family}-{seed}-k{shelf_size}"
-    return Item(
-        key + ("-b" if flipped else "-a") if family == "flipped" else key,
-        key if family == "flipped" else None,
-        family,
-        skill,
-        tuple(shelf),
-        world,
-        refs,
-        seed,
-    )
+    for s in sorted({skill, *shelf}, key=lambda s: s.name):
+
+        def code(s=s):
+            return f"{s.domain.destination.split('_')[0].upper()}-{rng.randrange(100000, 999999)}"
+
+        ref = {}
+        if "threshold" in s.shapes:
+            ref.update(threshold=rng.randint(1, 99), standard=code(), exception=code())
+        if "lookup" in s.shapes:
+            ref["routes"] = {k: code() for k in ("regional", "central", "partner")}
+        if "order" in s.shapes:
+            ref["sequence"] = rng.sample(["seal", "register"], 2)
+        if "note" in s.shapes:
+            ref["wording"] = f"Reviewed under circular {rng.randrange(10000, 99999)}"
+        path = s.path
+        if "nested" in s.shapes:
+            path = path.replace("handbook", f"circular-{rng.randrange(1000, 9999)}")
+            refs[s.path] = {"active_bulletin": path}
+        refs[path] = ref
+    key = f"v1-{split}-{family}-{seed}-k{shelf_size}"
+    item = Item(key, None, family, skill, tuple(shelf), w, refs, seed)
+    if family in ("branch_low", "branch_high", "flipped"):
+        refs[item.paths[-1]]["threshold"] = metric - int(family == "branch_high" or flipped)
+    if family == "flipped":
+        item.pair_id = key
+        item.id += "-b" if flipped else "-a"
+    return item
