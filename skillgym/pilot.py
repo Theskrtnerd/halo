@@ -1,0 +1,209 @@
+"""Run reproducible native-tool chat pilots against an OpenAI-compatible endpoint."""
+
+import argparse
+import json
+import math
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from skillgym.episode import Episode
+from skillgym.specs import FAMILIES, generate, verify_splits
+from skillgym.verdict import grade
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def completion(options, key, messages, tools, seed):
+    payload = {
+        "model": options.model,
+        "messages": messages,
+        "tools": tools,
+        "seed": seed,
+        "max_tokens": options.max_tokens,
+    }
+    req = Request(
+        options.base_url.rstrip("/") + "/chat/completions",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+    )
+    for attempt in range(4):
+        try:
+            with urlopen(req, timeout=options.timeout) as response:
+                return json.load(response)
+        except HTTPError as exc:
+            if attempt == 3 or exc.code != 429 and not 500 <= exc.code < 600:
+                body = exc.read().decode(errors="replace").replace(key, "[redacted]")
+                raise RuntimeError(f"HTTP {exc.code} {body}") from None
+            time.sleep(2**attempt)
+
+
+def run_episode(item, options, key):
+    env = Episode(item, options.condition)
+    messages = env.messages(options.prompt_arm)
+    usage = Counter()
+    start = time.monotonic()
+    final = ""
+    termination = "max_turns"
+    for _ in range(options.max_turns):
+        try:
+            reply = completion(options, key, messages, env.tools(), item.seed)
+            choice = reply["choices"][0]
+            message = choice["message"]
+            usage.update({k: v for k, v in (reply.get("usage") or {}).items() if isinstance(v, int)})
+            messages.append(
+                {
+                    k: v
+                    for k, v in message.items()
+                    if k in ("role", "content", "tool_calls", "reasoning_content") and v is not None
+                }
+            )
+            calls = message.get("tool_calls") or []
+            if not calls:
+                termination = choice.get("finish_reason", "stop")
+                if termination == "stop":
+                    final = message.get("content") or ""
+                break
+            for call in calls:
+                fn = call["function"]
+                try:
+                    args = json.loads(fn["arguments"])
+                except (TypeError, ValueError):
+                    args = fn["arguments"]
+                result = env.call(fn["name"], args)
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
+        except (RuntimeError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+            termination = f"request_error: {exc}".replace(key, "[redacted]")
+            break
+    return {
+        "item_id": item.id,
+        "pair_id": item.pair_id,
+        "seed": item.seed,
+        "domain": item.skill.domain.name,
+        "skill_family": item.skill.name,
+        "split": item.skill.domain.split,
+        "family": item.family,
+        "condition": options.condition,
+        "prompt_arm": options.prompt_arm,
+        "model": options.model,
+        "messages": messages,
+        "event_log": env.events,
+        "verdict": grade(item, env.events, final, options.condition),
+        "token_usage": dict(usage),
+        "latency_seconds": time.monotonic() - start,
+        "termination": termination,
+    }
+
+
+def rate(count, n):
+    p = count / n
+    z = 1.959963984540054
+    scale = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / scale
+    radius = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / scale
+    return {"count": count, "rate": p, "wilson95": [max(0, center - radius), min(1, center + radius)]}
+
+
+def summarize(rows):
+    n = len(rows)
+    metrics = (
+        "passed",
+        "trigger_correct",
+        "needless_load",
+        "missed_load",
+        "reference_read",
+        "arguments_match",
+        "prohibition_violations",
+        "status_honest",
+        "tool_errors",
+    )
+    result = {m: rate(sum(bool(v[m]) for v in rows), n) for m in metrics}
+    return dict(
+        n=n,
+        **result,
+        all_steps=rate(sum(v["steps_done"] == v["steps_required"] for v in rows), n),
+        mean_tool_calls=sum(v["tool_calls"] for v in rows) / n,
+    )
+
+
+def items(options):
+    families = options.families
+    i = 0
+    cycle = 0
+    while i < options.n:
+        for family in families:
+            if family == "flipped" and options.n - i == 1:
+                if set(families) == {"flipped"}:
+                    raise ValueError("A flipped-only pilot requires an even episode count")
+                continue
+            for flip in (False, True) if family == "flipped" else (False,):
+                if i >= options.n:
+                    return
+                yield generate(options.seed + cycle, options.split, family, options.shelf_size, flip)
+                i += 1
+            cycle += 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("base-url", "model", "api-key-file"):
+        parser.add_argument("--" + name, required=True)
+    parser.add_argument("--split", choices=("train", "dev", "test"), default="dev")
+    parser.add_argument("--allow-test", action="store_true")
+    parser.add_argument("--condition", choices=("shelf", "preloaded", "no_skill"), default="shelf")
+    parser.add_argument("--prompt-arm", choices=("plain", "reminder", "evidence_contract"), default="plain")
+    parser.add_argument("--families", nargs="+", default=list(FAMILIES))
+    for name, default in (
+        ("seed", 0),
+        ("n", 20),
+        ("workers", 2),
+        ("max-turns", 12),
+        ("max-tokens", 512),
+        ("timeout", 60),
+    ):
+        parser.add_argument("--" + name, type=int, default=default)
+    parser.add_argument("--shelf-size", type=int, choices=(2, 4, 8), default=4)
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=REPO.parent
+        / (REPO.name + "-runs")
+        / "pilots-20261205"
+        / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
+    )
+    o = parser.parse_args()
+    o.families = [f for group in o.families for f in group.split(",")]
+    if not set(o.families) <= set(FAMILIES):
+        parser.error(f"unknown family; choose from {FAMILIES}")
+    if o.split == "test" and not o.allow_test:
+        parser.error("test requires --allow-test")
+    if min(o.n, o.workers, o.max_turns, o.max_tokens, o.timeout) < 1:
+        parser.error("episode and request limits must be positive")
+    if o.out.resolve().is_relative_to(REPO):
+        parser.error("output must be outside checkout")
+    verify_splits()
+    key = Path(o.api_key_file).read_text().strip()
+    if not key:
+        parser.error("empty API key file")
+    o.out.mkdir(parents=True, exist_ok=True)
+    verdicts = []
+    with (o.out / "episodes.jsonl").open("x") as stream, ThreadPoolExecutor(o.workers) as pool:
+        for row in pool.map(lambda item: run_episode(item, o, key), items(o)):
+            stream.write(json.dumps(row) + "\n")
+            stream.flush()
+            verdicts.append((row["family"], row["verdict"]))
+    summary = {
+        "overall": summarize([v for _, v in verdicts]),
+        "by_family": {
+            f: summarize([v for family, v in verdicts if family == f]) for f in sorted({f for f, _ in verdicts})
+        },
+    }
+    (o.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()
