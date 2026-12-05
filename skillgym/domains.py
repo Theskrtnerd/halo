@@ -167,3 +167,62 @@ REQUESTS = {
         "divide the load into separate shipments|break this consignment into two parts",
     ),
 }
+
+# Cross-references between neighbouring desks describe the excluded outcome.
+# The requester and the scope note use independent sentences.
+SCOPE_NOTES = {
+    "refund": (
+        "refunding money after a card payment",
+        "putting credit on the store balance",
+        "replacing a misplaced coupon or missing voucher",
+        "stopping a pending refund or repayment",
+    ),
+    "inventory": (
+        "counting remaining stock pieces again",
+        "sending units to another warehouse or depot",
+        "taking a batch out of circulation",
+        "holding remaining pieces for an order",
+    ),
+    "access": (
+        "keeping a badge valid past expiry",
+        "replacing a lost badge or entry pass",
+        "freezing badge entry privileges",
+        "changing accessible floors and rooms",
+    ),
+    "printing": (
+        "printing more copies from existing artwork",
+        "switching the binding of fastened pages",
+        "clearing proof artwork for production",
+        "stopping a print job on the presses",
+    ),
+    "library": (
+        "pushing back a book return date",
+        "calling a borrowed volume back early",
+        "forgiving an overdue fine or charge",
+        "reporting a lost borrowed copy",
+    ),
+    "repairs": (
+        "booking a technician for a service visit",
+        "replacing a broken component or failed part",
+        "restarting work on a closed repair ticket",
+        "calling off an upcoming technician appointment",
+    ),
+    "expense": (
+        "returning money paid for an expense",
+        "correcting the submitted expense report total",
+        "reviewing an already closed expense claim",
+        "pulling a claim or cancelling an expense request",
+    ),
+    "appointment": (
+        "switching a visit to a different day",
+        "adding time to an existing appointment slot",
+        "giving up a slot or calling off a visit",
+        "assigning a different clinic practitioner",
+    ),
+    "incident": (
+        "assigning someone to a new alert as first responder",
+        "investigating a closed or resolved incident again",
+        "transferring an active issue to the next shift",
+        "marking an active investigation resolved",
+    ),
+}

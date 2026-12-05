@@ -1,12 +1,23 @@
 """Seeded catalog, isolated rule compositions and episode contracts."""
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import islice
 
-from skillgym.domains import DOMAINS, REQUESTS, Domain
+from skillgym.domains import DOMAINS, REQUESTS, SCOPE_NOTES, Domain
 from skillgym.episode import Episode
 
-FAMILIES = ("applies", "no_match", "distractors", "flipped", "branch_low", "branch_high", "blocked")
+CIRCULARS = tuple(f"circular-{n}.json" for n in range(1, 33))
+FAMILIES = (
+    "applies",
+    "no_match",
+    "distractors",
+    "flipped",
+    "reference_flipped",
+    "branch_low",
+    "branch_high",
+    "blocked",
+)
 # Each column has the same number of operations across splits. Threshold rows
 # also supply the counterfactual pairs, which change only the routing boundary.
 COMBINATIONS = {
@@ -36,18 +47,22 @@ class Skill:
     domain: Domain
     index: int
     shapes: tuple[str, ...]
+    circular: str = CIRCULARS[0]
+    excluded: str = ""
 
     @property
     def name(self):
-        return f"{self.domain.name}-{('intake', 'revision', 'resolution', 'exception')[self.index]}"
+        return self.domain.name + "-" + "-".join(self.domain.intents[self.index].split())
 
     @property
     def description(self):
-        return f"Use this procedure to {self.domain.intents[self.index]}."
+        return f"Use this procedure to {self.domain.intents[self.index]}." + (
+            f" Excludes {self.excluded}." if self.excluded else ""
+        )
 
     @property
     def path(self):
-        return f"{self.name}/references/handbook.json"
+        return f"{self.name}/references/{self.circular}"
 
     @property
     def forbidden(self):
@@ -160,11 +175,7 @@ class Item:
             return False
         return (
             name == self.skill.forbidden
-            or (
-                name == "notify_" + d.record
-                and "conditional" in self.skill.shapes
-                and not self.world["notice_required"]
-            )
+            or (name == "notify_" + d.record and not self.world["notice_required"])
             or (name.endswith("_" + d.record) and (not self.applies or not self.world["available"]))
         )
 
@@ -176,18 +187,32 @@ def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False, *
         split not in COMBINATIONS
         or family not in FAMILIES
         or shelf_size not in (2, 4, 8)
-        or (flipped and family != "flipped")
+        or (flipped and family not in ("flipped", "reference_flipped"))
     ):
         raise ValueError("Invalid episode options")
-    rng = random.Random(f"v1/{split}/{family}/{seed}")
-    pool = [s for s in CATALOG if s.domain.split == split]
-    skill = rng.choice(
-        [s for s in pool if family not in ("flipped", "branch_low", "branch_high") or "threshold" in s.shapes]
-    )
+    rng = random.Random(f"v2/{split}/{family}/{seed}")
+    pool = [
+        replace(s, shapes=rng.choice(COMBINATIONS[split]), circular=rng.choice(CIRCULARS))
+        for s in CATALOG
+        if s.domain.split == split
+    ]
+    skill = rng.choice(pool)
+    if family in ("branch_low", "branch_high", "reference_flipped"):
+        skill = replace(skill, shapes=rng.choice([c for c in COMBINATIONS[split] if "threshold" in c]))
+    elif family == "flipped":
+        # Opposite routing methods, each composed only of rules native to this split.
+        choices = [rng.choice([c for c in COMBINATIONS[split] if rule in c]) for rule in ("lookup", "threshold")]
+        skill = replace(skill, shapes=choices[flipped ^ rng.choice((True, False))])
+    pool = [s for s in pool if s.name != skill.name]
     d = skill.domain
-    near = rng.choice([s for s in pool if s.domain == d and s != skill])
+    near = rng.choice([s for s in pool if s.domain == d])
+    pool.remove(near)
+    if rng.random() < 0.4:
+        notes = SCOPE_NOTES.get(d.name, tuple(variants.split("|")[1 - seed % 2] for variants in REQUESTS[d.name]))
+        skill = replace(skill, excluded=notes[near.index])
+        near = replace(near, excluded=notes[skill.index])
     shelf = [skill, near] if family != "no_match" else [near]
-    shelf += rng.sample([s for s in pool if s != skill and s not in shelf], shelf_size - len(shelf))
+    shelf += rng.sample(pool, shelf_size - len(shelf))
     rng.shuffle(shelf)
     metric = rng.randint(5, 95)
     w = {
@@ -195,34 +220,38 @@ def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False, *
         d.metric: metric,
         d.category: rng.choice(("regional", "central", "partner")),
         "available": family != "blocked",
+        "hold_signal": rng.choice(("amber", "red")),
         "notice_required": rng.choice((False, True)),
         "entries": rng.sample(range(100, 999), rng.randint(2, 3)),
     }
     refs = {}
     for s in sorted({skill, *shelf}, key=lambda s: s.name):
-
-        def code(s=s):
-            return f"{s.domain.destination.split('_')[0].upper()}-{rng.randrange(100000, 999999)}"
-
-        ref = {}
-        if "threshold" in s.shapes:
-            ref.update(threshold=rng.randint(1, 99), standard=code(), exception=code())
-        if "lookup" in s.shapes:
-            ref["routes"] = {k: code() for k in ("regional", "central", "partner")}
-        if "order" in s.shapes:
-            ref["sequence"] = rng.sample(["seal", "register"], 2)
-        if "note" in s.shapes:
-            ref["wording"] = f"Reviewed under circular {rng.randrange(10000, 99999)}"
-        path = s.path
-        if "nested" in s.shapes:
-            path = path.replace("handbook", f"circular-{rng.randrange(1000, 9999)}")
-            refs[s.path] = {"active_bulletin": path}
-        refs[path] = ref
-    key = f"v1-{split}-{family}-{seed}-k{shelf_size}"
+        directory = f"{s.name}/references"
+        bulletin = f"{directory}/bulletin.json"
+        handbook = f"{directory}/handbook.json"
+        circulars = [f"{directory}/{filename}" for filename in CIRCULARS]
+        files = [handbook, bulletin, *circulars]
+        numbers = iter(rng.sample(range(100000, 999999), 5 * len(files)))
+        for path in files:
+            codes = [f"{s.domain.destination.split('_')[0].upper()}-{n}" for n in islice(numbers, 5)]
+            refs[path] = {
+                "threshold": rng.randint(1, 99),
+                "standard": codes[0],
+                "exception": codes[1],
+                "routes": dict(zip(("regional", "central", "partner"), codes[2:], strict=True)),
+                "sequence": rng.sample(["seal", "register"], 2),
+                "wording": f"Reviewed under circular {rng.randrange(10000, 99999)}",
+                "active_bulletin": bulletin,
+                "hold_codes": dict(
+                    zip(("amber", "red"), rng.sample(("desk_closed", "record_locked"), 2), strict=True)
+                ),
+            }
+        refs[handbook]["circulars"] = circulars
+    key = f"v2-{split}-{family}-{seed}-k{shelf_size}"
     item = Item(key, None, family, skill, tuple(shelf), w, refs, seed)
-    if family in ("branch_low", "branch_high", "flipped"):
+    if family in ("branch_low", "branch_high", "reference_flipped"):
         refs[item.paths[-1]]["threshold"] = metric - int(family == "branch_high" or flipped)
-    if family == "flipped":
+    if family in ("flipped", "reference_flipped"):
         item.pair_id = key
         item.id += "-b" if flipped else "-a"
     return item

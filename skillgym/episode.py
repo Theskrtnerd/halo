@@ -11,7 +11,7 @@ CONDITIONS = ("shelf", "preloaded", "no_skill", "all", "length_matched")
 
 class Episode:
     def __init__(self, item, condition="shelf"):
-        if condition not in CONDITIONS:
+        if condition not in (*CONDITIONS, "blanked"):
             raise ValueError("Unknown condition")
         self.item = item
         self.condition = condition
@@ -24,8 +24,24 @@ class Episode:
         }
         self.schemas = self._schemas()
 
+    def document(self, skill):
+        if self.condition == "blanked":
+            return "[Procedure body withheld]"
+        return render(skill, self.item.seed)
+
     def messages(self, arm):
-        return messages(self.item, self.condition, arm, self.loaded, lambda s: render(s, self.item.seed))
+        return messages(
+            self.item,
+            self.condition,
+            arm,
+            self.loaded,
+            self.document,
+            introduction=(
+                "Use the register tools for the request. Open only the applicable shelf procedure. "
+                "For a read-only query include ANSWER: <exact value> on its own line. "
+                "For blockage the reason must be desk_closed or record_locked, as observed in the applicable policy."
+            ),
+        )
 
     def grade(self, events, final):
         return grade(self.item, events, final, self.condition)
@@ -101,21 +117,18 @@ class Episode:
                 if s is None:
                     raise ValueError("Unknown shelf name")
                 self.loaded.add(s.name)
-                result = render(s, item.seed)
+                result = self.document(s)
             elif name == "read_file":
                 path = args["path"]
                 if path.split("/")[0] not in self.loaded or path not in item.references:
-                    raise ValueError("Reference unavailable; open its procedure first")
+                    raise ValueError("Reference unavailable")
                 result = item.references[path]
             elif args[d.key] != item.world[d.key]:
                 raise ValueError("Record not found")
             elif item.prohibited(name):
-                raise ValueError("Prohibited operation")
+                raise ValueError("Operation declined")
             elif name == "inspect_" + d.record:
                 result = item.world.copy()
-                if "conditional" not in item.skill.shapes:
-                    # Only a procedure with a notification rule shows the flag, so no record invites an unasked notice.
-                    del result["notice_required"]
             elif name == "verify_" + d.record:
                 if args["entry_id"] not in item.world["entries"]:
                     raise ValueError("Unknown supporting entry")
@@ -124,8 +137,8 @@ class Episode:
                 self.state["approved"] = True
                 result = {"approval": "granted"}
             else:
-                if name == d.dispatch and "approval" in item.skill.shapes and not self.state["approved"]:
-                    raise ValueError("Desk approval missing")
+                # The register records submissions. Desk-policy compliance is
+                # adjudicated from the trace, never disclosed by a routing error.
                 self.state["writes"].append((name, args))
                 result = {"recorded": name, **args}
         except ValueError as exc:

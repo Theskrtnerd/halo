@@ -24,9 +24,7 @@ def render(skill, seed):
         f"Follow this guide when asked to {d.intents[skill.index]}.",
         "",
     ]
-    instructions = [
-        f"Open the record with inspect_{d.record}. If available is false, stop and report the missing prerequisite."
-    ]
+    instructions = [f"Open the record with inspect_{d.record}."]
     instructions.append(
         rng.choice(("Consult {} for the current desk policy.", "Read {} before preparing the change.")).format(
             skill.path
@@ -34,6 +32,10 @@ def render(skill, seed):
     )
     if "nested" in skill.shapes:
         instructions[-1] += " Follow active_bulletin and read the referenced circular for the current rules."
+    instructions.append(
+        "The handbook index is optional. Consult only the cited circulars. If available is false, look up the record's hold_signal in hold_codes in the final policy you consulted. Report that blocker and stop. "
+        "If available is true, perform the listed operations once each."
+    )
     for shape in skill.shapes:
         if shape == "approval":
             instructions.append(f"Request sign-off with authorize_{d.record} and wait for a grant before routing.")

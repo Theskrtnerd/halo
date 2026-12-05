@@ -42,7 +42,7 @@ def test_native_round_trip(monkeypatch):
         else:
             last = payload["messages"][-1]
             assert last["tool_call_id"] == "one" and json.loads(last["content"])["available"]
-            msg = {"role": "assistant", "content": "STATUS: done"}
+            msg = {"role": "assistant", "content": f"ANSWER: {item.world[item.skill.domain.metric]}\nSTATUS: done"}
         return BytesIO(
             json.dumps(
                 {"choices": [{"message": msg, "finish_reason": "stop"}], "usage": {"total_tokens": 20}}
@@ -128,7 +128,7 @@ def test_empty_turn_is_nudged_only_when_enabled(monkeypatch):
     replies = [
         {"role": "assistant", "content": ""},
         _inspect_call(item, "one"),
-        {"role": "assistant", "content": "STATUS: done"},
+        {"role": "assistant", "content": f"ANSWER: {item.world[item.skill.domain.metric]}\nSTATUS: done"},
     ]
 
     sent = _scripted_endpoint(monkeypatch, replies)
@@ -146,3 +146,14 @@ def test_tool_call_budget_ends_the_episode(monkeypatch):
     sent = _scripted_endpoint(monkeypatch, [_inspect_call(item, str(i)) for i in range(6)])
     row = pilot.run_episode(item, _options(max_tool_calls=2), "fixture-token")
     assert row["termination"] == "tool_call_budget" and len(row["event_log"]) == 2 and len(sent) == 3
+
+
+def test_pilot_pair_sampling():
+    opts = SimpleNamespace(
+        split="dev", n=24, families=["flipped", "reference_flipped"], shelf_size=4, seed=31, allow_test=False
+    )
+    samples = list(pilot.items(opts))
+    assert len(samples) == 24
+    for a, b in zip(samples[::2], samples[1::2], strict=True):
+        assert a.pair_id == b.pair_id and a.id != b.id
+    assert sum(s.family == "reference_flipped" for s in samples) < 12

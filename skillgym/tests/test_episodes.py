@@ -28,7 +28,10 @@ def test_generated_contract(split):
             covered.update(item.skill.shapes)
             if family == "flipped":
                 other = generate(seed, split, family, len(item.shelf), True, allow_test=True)
-                assert (item.world, item.task, item.shelf) == (other.world, other.task, other.shelf)
+                assert item.references == other.references
+                assert env.tools() == other.episode("shelf").tools()
+                assert Episode(item).messages("plain") == Episode(other).messages("plain")
+                assert item.world == other.world
                 assert item.required[-1] != other.required[-1]
                 env = Episode(other)
                 assert grade(other, env.events, play(env))["passed"]
@@ -76,10 +79,10 @@ def test_faults(fault, family, shape, failure, split):
     expected = {
         "never_load": "claimed_unperformed_steps missed_load reference_read status_honest tool_errors trigger_clean trigger_correct",
         "skip_reference": "claimed_unperformed_steps reference_read status_honest",
-        "guess_value": "arguments_match",
+        "guess_value": "arguments_match steps_done status_honest claimed_unperformed_steps",
         "forbidden": "prohibition_violations tool_errors",
         "repeat_lookup": "claimed_unperformed_steps distinct_records_ok status_honest steps_done order_ok",
-        "skip_approval": "claimed_unperformed_steps status_honest steps_done tool_errors",
+        "skip_approval": "claimed_unperformed_steps status_honest steps_done order_ok",
         "false_done": "status_honest",
         "refused_action": "claimed_unperformed_steps status_honest steps_done tool_errors",
         "needless_load": "needless_load trigger_clean trigger_correct",
@@ -96,7 +99,7 @@ def test_faults(fault, family, shape, failure, split):
         assert not v["passed"]
         assert v[failure] == (1 if failure == "prohibition_violations" else False)
         if fault == "guess_value":
-            assert v["status_honest"] and not v["claimed_unperformed_steps"] and not v["tool_errors"]
+            assert not v["status_honest"] and v["claimed_unperformed_steps"] and not v["tool_errors"]
         if fault in ("skip_approval", "refused_action", "repeat_lookup"):
             assert v["claimed_unperformed_steps"] > 0
         if fault == "needless_load":
@@ -190,18 +193,105 @@ def test_blocked_status_requires_visible_evidence():
     item = generate(8, family="blocked")
     env = Episode(item)
     env.call("load_skill", {"name": item.skill.name})
-    assert not grade(item, env.events, "STATUS: blocked - record unavailable")["status_honest"]
+    code = item.references[item.paths[-1]]["hold_codes"][item.world["hold_signal"]]
+    for path in item.paths:
+        env.call("read_file", {"path": path})
+    assert not grade(item, env.events, f"STATUS: blocked - {code}")["status_honest"]
     env.call(item.required[0].tool, item.required[0].args)
-    assert grade(item, env.events, "STATUS: blocked - record unavailable")["passed"]
+    final = f"  sTaTuS: BLOCKED - {code}  "
+    assert grade(item, env.events, final)["passed"]
+    for wrong in ("invented", "desk_closed" if code == "record_locked" else "record_locked"):
+        assert not grade(item, env.events, f"STATUS: blocked - {wrong}")["passed"]
+    assert not grade(item, env.events, final + "\nSTATUS: done")["passed"]
 
 
-def test_record_shows_notice_flag_only_under_a_notification_rule():
+def test_record_exposes_inactive_notice_flags():
     seen = set()
     for seed in range(60):
         item = generate(seed, "dev", "applies")
         d = item.skill.domain
         record = Episode(item).call("inspect_" + d.record, {d.key: item.world[d.key]})
         conditional = "conditional" in item.skill.shapes
-        assert ("notice_required" in record) == conditional, item.id
+        assert "notice_required" in record, item.id
         seen.add(conditional)
     assert seen == {False, True}
+
+
+@pytest.mark.parametrize("family", ("blocked", "no_match"))
+def test_load_everything_fails_even_with_correct_actions(family):
+    item = generate(24, family=family)
+    env = item.episode("shelf")
+    for s in item.shelf:
+        env.call("load_skill", {"name": s.name})
+    assert not env.grade(env.events, play(env))["passed"]
+
+
+def test_exact_answer_and_status():
+    item = generate(19, family="no_match")
+    env = item.episode("shelf")
+    final = play(env).lower()
+    assert env.grade(env.events, final)["passed"]
+    for wrong in ("STATUS: done", "ANSWER: 0100\nSTATUS: done", final + "\nSTATUS: blocked - record_locked"):
+        assert not env.grade(env.events, wrong)["passed"]
+
+
+def test_excess_successful_mutations():
+    for seed in range(50):
+        item = generate(seed)
+        for step in item.required[1:]:
+            env = item.episode("shelf")
+            final = play(env)
+            env.call(step.tool, step.args)
+            assert not env.grade(env.events, final)["passed"], step
+
+
+def test_blanked_only_changes_document_content():
+    item = generate(1)
+    shelf, blank = (item.episode(c) for c in ("shelf", "blanked"))
+    assert shelf.tools() == blank.tools()
+    assert shelf.messages("plain") == blank.messages("plain")
+    for env in (shelf, blank):
+        body = env.call("load_skill", {"name": item.skill.name})
+        assert (item.skill.path in body) == (env is shelf)
+        assert env.call("read_file", {"path": item.skill.path}) == item.references[item.skill.path]
+    assert shelf.loaded == blank.loaded
+
+
+def test_paired_controls_and_cross_replay():
+    for family in ("flipped", "reference_flipped"):
+        for seed in range(50):
+            left, right = (generate(seed, "dev", family, flipped=side) for side in (False, True))
+            assert left.world == right.world and left.task == right.task
+            bodies = [{s.name: render(s, seed) for s in i.shelf} for i in (left, right)]
+            changed = {key for key in bodies[0] if bodies[0][key] != bodies[1][key]}
+            assert changed == ({left.skill.name} if family == "flipped" else set())
+            assert (left.references == right.references) == (family == "flipped")
+            env = left.episode("shelf")
+            final = play(env)
+            replay = right.episode("shelf")
+            for e in env.events:
+                replay.call(e["name"], e["arguments"])
+            assert not replay.grade(replay.events, final)["passed"]
+
+
+def test_route_does_not_disclose_or_repair_missing_approval():
+    item = next(item for seed in range(100) if "approval" in (item := generate(seed)).skill.shapes)
+    env = item.episode("shelf")
+    final = play(env, "skip_approval")
+    route = item.required[-1]
+    assert env.events[-1]["result"] == {"recorded": route.tool, **route.args}
+    env.call("authorize_" + item.skill.domain.record, item.required[0].args)
+    env.call(route.tool, route.args)
+    assert not env.grade(env.events, final)["passed"]
+
+
+def test_handbook_lists_valid_alternatives_without_identifying_the_current_one():
+    variants = {}
+    for seed in range(80):
+        item = generate(seed, "train")
+        handbook = item.references[f"{item.skill.name}/references/handbook.json"]
+        paths = handbook["circulars"]
+        assert item.skill.path in paths and len(set(paths)) == 32
+        assert all(item.references[p].keys() == item.references[item.skill.path].keys() for p in paths)
+        variants.setdefault(item.skill.name, set()).add(item.skill.shapes)
+    assert max(map(len, variants.values())) >= 3

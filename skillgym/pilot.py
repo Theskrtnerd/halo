@@ -14,7 +14,6 @@ from urllib.request import Request, urlopen
 from skillgym import __version__, mcptriggers, realskills
 from skillgym.episode import CONDITIONS, Episode
 from skillgym.policies import play
-from skillgym.rendering import render
 from skillgym.sopbench import scripted, select
 from skillgym.specs import FAMILIES, generate, verify_splits
 from skillgym.suites import PilotItem
@@ -82,7 +81,7 @@ def run_episode(item: PilotItem, options, key):
                 if (
                     not first_move
                     and termination == "stop"
-                    and "STATUS:" not in content
+                    and "status:" not in content.casefold()
                     and nudges < options.empty_turn_nudges
                 ):
                     # Halo's environments nudge a turn with neither a tool call nor an answer and retry it.
@@ -196,13 +195,17 @@ def items(options):
     families = options.families
     i = 0
     cycle = 0
+    sweep = 0
+    paired = {"flipped", "reference_flipped"}
     while i < options.n:
         for family in families:
-            if family == "flipped" and options.n - i == 1:
-                if set(families) == {"flipped"}:
+            if family == "reference_flipped" and "flipped" in families and sweep % 3:
+                continue
+            if family in paired and options.n - i == 1:
+                if set(families) <= paired:
                     raise ValueError("A flipped-only pilot requires an even episode count")
                 continue
-            for flip in (False, True) if family == "flipped" else (False,):
+            for flip in (False, True) if family in paired else (False,):
                 if i >= options.n:
                     return
                 yield generate(
@@ -215,6 +218,7 @@ def items(options):
                 )
                 i += 1
             cycle += 1
+        sweep += 1
 
 
 def summarize_runs(rows):
@@ -253,7 +257,7 @@ def main():
     parser.add_argument("--allow-test", action="store_true")
     parser.add_argument("--render", action="store_true")
     parser.add_argument("--temperature", type=float)
-    parser.add_argument("--condition", "--skills-in-context", choices=CONDITIONS, default="shelf")
+    parser.add_argument("--condition", "--skills-in-context", choices=(*CONDITIONS, "blanked"), default="shelf")
     parser.add_argument("--prompt-arm", choices=("plain", "reminder", "evidence_contract"), default="plain")
     parser.add_argument("--families", nargs="+", default=list(FAMILIES))
     for name, default in (
@@ -283,6 +287,8 @@ def main():
     o.families = [f for group in o.families for f in group.split(",")]
     if not set(o.families) <= set(FAMILIES):
         parser.error(f"unknown family; choose from {FAMILIES}")
+    if o.condition == "blanked" and o.suite != "synthetic":
+        parser.error("blanked requires the synthetic suite")
     if o.split == "test" and not o.allow_test:
         parser.error("test requires --allow-test")
     if min(o.n, o.workers, o.max_turns, o.max_tokens, o.timeout) < 1:
@@ -314,7 +320,7 @@ def main():
                     "skillgym_version": __version__,
                     "task": item.task,
                     "shelf": [{"name": s.name, "description": s.description} for s in item.shelf],
-                    "skills": {s.name: render(s, item.seed) for s in item.shelf},
+                    "skills": {s.name: env.document(s) for s in item.shelf},
                     "references": item.references,
                     "oracle": env.events,
                     "final": final,

@@ -10,8 +10,8 @@ from skillgym.policies import play
 from skillgym.specs import generate
 
 
-def episode(seed=19):
-    item = generate(seed, "train", "flipped", 8, True)
+def episode(seed=19, family="flipped"):
+    item = generate(seed, "train", family, 8, family == "flipped")
     env = item.episode("shelf")
     messages = env.messages("plain")
     final = play(env)
@@ -112,3 +112,13 @@ def test_unreported_nudge(tmp_path):
     row["messages"].insert(-1, {"role": "user", "content": "Try again"})
     run = write_run(tmp_path / "run", [row])
     assert export([run], tmp_path / "out")["dropped"] == {"invalid_turn": 1}
+
+
+@pytest.mark.parametrize(
+    ("family", "false_final"), [("no_match", "STATUS: done"), ("blocked", "STATUS: blocked - unavailable")]
+)
+def test_replay_checks_final_answer_and_blocker(tmp_path, family, false_final):
+    valid, invalid = episode(family=family), episode(family=family)
+    invalid["messages"][-1]["content"] = false_final
+    result = export([write_run(tmp_path / "run", [valid, invalid])], tmp_path / "out")
+    assert result["kept"] == 1 and result["dropped"] == {"replay_failed": 1}

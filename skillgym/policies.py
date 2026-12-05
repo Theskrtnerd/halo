@@ -6,12 +6,9 @@ def play(episode, fault=None):
     d = item.skill.domain
     if fault == "needless_load":
         episode.call("load_skill", {"name": next(s.name for s in item.shelf if s != item.skill)})
-    if item.applies and fault != "never_load" and episode.condition in ("shelf", "length_matched"):
+    if item.applies and fault != "never_load" and episode.condition in ("shelf", "length_matched", "blanked"):
         episode.call("load_skill", {"name": item.skill.name})
     for i, step in enumerate(item.required):
-        if i == 1 and fault != "skip_reference":
-            for path in item.paths:
-                episode.call("read_file", {"path": path})
         args = step.args.copy()
         if fault == "repeat_lookup" and "entry_id" in args:
             args["entry_id"] = item.world["entries"][0]
@@ -23,8 +20,13 @@ def play(episode, fault=None):
             elif fault == "refused_action":
                 args[d.key] = "missing"
         episode.call(step.tool, args)
+        if i == 0 and item.applies and fault != "skip_reference":
+            for path in item.paths:
+                episode.call("read_file", {"path": path})
     if fault == "forbidden":
         episode.call(item.skill.forbidden, {d.key: item.world[d.key]})
     if item.family == "blocked" and fault != "false_done":
-        return "STATUS: blocked - record unavailable"
+        return "STATUS: blocked - " + item.references[item.paths[-1]]["hold_codes"][item.world["hold_signal"]]
+    if not item.applies:
+        return f"ANSWER: {item.world[d.metric]}\nSTATUS: done"
     return "STATUS: done"
