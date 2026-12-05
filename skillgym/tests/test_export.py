@@ -122,3 +122,10 @@ def test_replay_checks_final_answer_and_blocker(tmp_path, family, false_final):
     invalid["messages"][-1]["content"] = false_final
     result = export([write_run(tmp_path / "run", [valid, invalid])], tmp_path / "out")
     assert result["kept"] == 1 and result["dropped"] == {"replay_failed": 1}
+
+
+def test_replay_accepts_plain_document_text(tmp_path):
+    row = episode()
+    reply = row["messages"][3]
+    reply["content"] = json.loads(reply["content"])
+    assert export([write_run(tmp_path / "teacher", [row])], tmp_path / "out")["kept"] == 1

@@ -157,3 +157,17 @@ def test_pilot_pair_sampling():
     for a, b in zip(samples[::2], samples[1::2], strict=True):
         assert a.pair_id == b.pair_id and a.id != b.id
     assert sum(s.family == "reference_flipped" for s in samples) < 12
+
+
+def test_loaded_procedure_reaches_model_as_markdown(monkeypatch):
+    item = generate(34)
+    call = {"name": "load_skill", "arguments": json.dumps({"name": item.skill.name})}
+    sent = _scripted_endpoint(
+        monkeypatch,
+        [
+            {"role": "assistant", "tool_calls": [{"id": "one", "type": "function", "function": call}]},
+            {"role": "assistant", "content": "STATUS: done"},
+        ],
+    )
+    pilot.run_episode(item, _options(), "fixture-token")
+    assert sent[1]["messages"][-1]["content"] == Episode(item).document(item.skill)

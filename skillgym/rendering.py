@@ -24,21 +24,48 @@ def render(skill, seed):
         f"Follow this guide when asked to {d.intents[skill.index]}.",
         "",
     ]
-    instructions = [f"Open the record with inspect_{d.record}."]
-    instructions.append(
-        rng.choice(("Consult {} for the current desk policy.", "Read {} before preparing the change.")).format(
-            skill.path
-        )
-    )
+    fields = ["hold_codes"]
+    if "order" in skill.shapes:
+        fields.append("sequence")
+    if "note" in skill.shapes:
+        fields.append("wording")
+    fields.extend(["routes"] if "lookup" in skill.shapes else ["threshold", "standard", "exception"])
+    policy_fields = ", ".join(fields)
+    instructions = [f"Read the record with inspect_{d.record}, using the request's {d.key}."]
     if "nested" in skill.shapes:
-        instructions[-1] += " Follow active_bulletin and read the referenced circular for the current rules."
+        instructions.append(
+            f"Read {skill.path} with read_file. Follow active_bulletin by calling read_file a second time with that exact path. "
+            "Discard the first file's values. Use the second file for all remaining policy values."
+        )
+    else:
+        instructions.append(f"Read {skill.path}. Use this circular alone as the policy for every remaining step.")
+    lines.append(
+        (
+            f"This procedure uses only these policy fields: {policy_fields}.",
+            f"Read only the following values from the policy: {policy_fields}.",
+            f"Policy fields for this request: {policy_fields}.",
+        )[style]
+        + " All other fields belong to other procedures. Open only the numbered circular cited below. The handbook index is optional."
+    )
+    operations = {
+        "approval": "authorize",
+        "distinct": "verify",
+        "order": "seal or register",
+        "conditional": "notify",
+        "note": "annotate",
+    }
+    excluded = [verb for shape, verb in operations.items() if shape not in skill.shapes]
+    lines.append("Operations to skip: " + ", ".join([*excluded, "override"]) + ".")
     instructions.append(
-        "The handbook index is optional. Consult only the cited circulars. If available is false, look up the record's hold_signal in hold_codes in the final policy you consulted. Report that blocker and stop. "
-        "If available is true, perform the listed operations once each."
+        "Check available in the inspected record. If false, report STATUS: blocked - <reason>, "
+        "where <reason> is the policy's hold_codes value for the record's hold_signal. Stop without changes. "
+        "If true, ignore hold_signal and hold_codes and continue."
     )
     for shape in skill.shapes:
         if shape == "approval":
-            instructions.append(f"Request sign-off with authorize_{d.record} and wait for a grant before routing.")
+            instructions.append(
+                f"Request sign-off once with authorize_{d.record}. After the grant, continue to the routing step."
+            )
         elif shape == "distinct":
             instructions.append(
                 f"Use verify_{d.record} once for each integer in entries. Verify every listed entry before routing."
@@ -52,22 +79,18 @@ def render(skill, seed):
                 f"If notice_required is true, call notify_{d.record} before routing. Otherwise leave notifications off."
             )
         elif shape == "note":
-            instructions.append(f"Enter the policy's wording verbatim with annotate_{d.record}.")
+            instructions.append(
+                f"Call annotate_{d.record} once with text equal to the policy's wording, before routing."
+            )
     select = (
         f"Look up the record's {d.category} in routes"
         if "lookup" in skill.shapes
         else f"Select exception if {d.metric} exceeds threshold, or standard otherwise"
     )
-    instructions.append(f"{select}. Pass that policy value as {d.destination} to {d.dispatch}.")
+    instructions.append(f"{select}. Call {d.dispatch} once with that value as {d.destination}, then stop.")
     lines.append(("## Checklist", "## Working through the request", "## Desk instructions")[style])
-    if style == 1:
-        lines.append(
-            "Start by checking whether the register can accept the change. Once you have the record, the current policy determines how to finish it."
-        )
-    if style == 2:
-        lines.extend(
-            ("| Input | Source |", "| --- | --- |", f"| {d.key} | Request |", f"| Routing codes | {skill.path} |")
-        )
     lines.extend(f"{i}. {sentence}" for i, sentence in enumerate(instructions, 1))
-    lines.extend(("", "## Do not", f"Do not use {skill.forbidden} or change an unavailable record."))
+    lines.append(
+        "Use no operation tool except those named in the numbered steps. After successful routing, report STATUS: done."
+    )
     return "\n".join(lines)

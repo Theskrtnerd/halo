@@ -106,7 +106,8 @@ def run_episode(item: PilotItem, options, key):
                 except (TypeError, ValueError):
                     args = fn["arguments"]
                 result = env.call(fn["name"], args)
-                messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
+                content = result if isinstance(env, Episode) and isinstance(result, str) else json.dumps(result)
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content": content})
             if first_move and calls[-1]["function"]["name"] == "load_skill":
                 termination = "first_load"
                 break

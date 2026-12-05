@@ -38,8 +38,9 @@ def grade(item, events, final, condition="shelf"):
                 continue
             if not e["error"]:
                 if item.applies and args["path"].startswith(item.skill.name + "/"):
-                    references &= (
-                        args["path"] in paths or args["path"] == f"{item.skill.name}/references/handbook.json"
+                    references &= args["path"] in paths or args["path"].rsplit("/", 1)[-1] in (
+                        "handbook.json",
+                        "bulletin.json",
                     )
                 read.append(args["path"])
                 if paths and args["path"] == paths[-1]:
@@ -71,7 +72,7 @@ def grade(item, events, final, condition="shelf"):
         completed[index] += 1
     references &= all(p in read for p in paths)
     if len(paths) > 1 and references:
-        references &= read.index(paths[0]) < read.index(paths[1])
+        references &= paths[1] in read[read.index(paths[0]) + 1 :]
     count = len(completed)
     missing = len(required) - count + sum(p not in read for p in paths)
     lines = [line.strip() for line in final.splitlines()]

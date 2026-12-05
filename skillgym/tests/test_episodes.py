@@ -295,3 +295,46 @@ def test_handbook_lists_valid_alternatives_without_identifying_the_current_one()
         assert all(item.references[p].keys() == item.references[item.skill.path].keys() for p in paths)
         variants.setdefault(item.skill.name, set()).add(item.skill.shapes)
     assert max(map(len, variants.values())) >= 3
+
+
+@pytest.mark.parametrize("split", ("train", "dev"))
+@pytest.mark.parametrize("family", FAMILIES)
+def test_operation_scope_is_explicit(split, family):
+    for seed in range(300):
+        side = family in ("flipped", "reference_flipped") and bool(seed % 2)
+        item = generate(seed, split, family, flipped=side)
+        # Exercise every action the body authorizes, including conditional notices.
+        item.family = "applies"
+        item.world.update(available=True, notice_required=True)
+        env = Episode(item)
+        body = env.document(item.skill)
+        steps = "\n".join(re.findall(r"^\d+\. (.+)$", body, re.M))
+        operations = env.schemas.keys() - {"load_skill", "read_file"}
+        named = {tool for tool in operations if re.search(rf"\b{tool}\b", steps)}
+        assert named == {step.tool for step in item.required}, item.id
+        exclusion = re.search(r"^Operations to skip: (.+)\.$", body, re.M)[1]
+        assert set(re.findall(r"\w+", exclusion)) - {"or"} == {tool.split("_")[0] for tool in operations - named}
+        assert "Use no operation tool except those named in the numbered steps." in body
+        assert not re.search(r"\b(the listed|the above|these) operations\b", body, re.I)
+
+
+@pytest.mark.parametrize("nested", (True, False))
+def test_optional_reference_reads(nested):
+    item = next(item for seed in range(100) if ("nested" in (item := generate(seed)).skill.shapes) == nested)
+    env = Episode(item)
+    env.call("load_skill", {"name": item.skill.name})
+    directory = item.skill.path.rsplit("/", 1)[0]
+    for name in ("handbook", "bulletin"):
+        env.call("read_file", {"path": f"{directory}/{name}.json"})
+    final = play(env)
+    assert env.grade(env.events, final)["passed"]
+
+
+def test_independent_verifications_can_be_reordered():
+    item = next(item for seed in range(100) if "distinct" in (item := generate(seed)).skill.shapes)
+    env = Episode(item)
+    final = play(env)
+    verify = [i for i, e in enumerate(env.events) if e["name"].startswith("verify_")]
+    a, b = verify[:2]
+    env.events[a], env.events[b] = env.events[b], env.events[a]
+    assert env.grade(env.events, final)["passed"]

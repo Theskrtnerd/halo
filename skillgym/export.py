@@ -55,6 +55,8 @@ def replay(row):
             reply = next(turns, {})
             if reply.get("role") != "tool" or reply.get("tool_call_id") != call["id"]:
                 raise ReplayError("tool_result_mismatch")
+            if isinstance(result, str) and reply.get("content") == result:
+                continue
             try:
                 logged = json.loads(reply["content"])
             except (TypeError, ValueError) as exc:
