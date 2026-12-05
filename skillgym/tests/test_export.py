@@ -1,0 +1,114 @@
+"""Check training split isolation, independent replay and Halo's tool-chat row format."""
+
+import hashlib
+import json
+
+import pytest
+
+from skillgym.export import export
+from skillgym.policies import play
+from skillgym.specs import generate
+
+
+def episode(seed=19):
+    item = generate(seed, "train", "flipped", 8, True)
+    env = item.episode("shelf")
+    messages = env.messages("plain")
+    final = play(env)
+    for i, event in enumerate(env.events):
+        call = {
+            "id": str(i),
+            "type": "function",
+            "function": {"name": event["name"], "arguments": json.dumps(event["arguments"])},
+        }
+        messages.extend(
+            [
+                {"role": "assistant", "tool_calls": [call]},
+                {"role": "tool", "tool_call_id": str(i), "content": json.dumps(event["result"])},
+            ]
+        )
+    messages.append({"role": "assistant", "content": final})
+    return dict(
+        **item.metadata(),
+        model="teacher",
+        condition="shelf",
+        prompt_arm="plain",
+        messages=messages,
+        verdict=env.grade(env.events, final),
+        termination="stop",
+        nudges=0,
+    )
+
+
+def write_run(path, rows):
+    path.mkdir()
+    (path / "episodes.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    return path
+
+
+def test_export_format_and_selection(tmp_path):
+    row = episode()
+    tampered = episode()
+    tampered["messages"][3]["content"] = '"changed"'
+    wrong_final = episode()
+    wrong_final["messages"][-1]["content"] = "giving up"
+    rows = [
+        row,
+        dict(row, model="preferred"),
+        dict(row, verdict={"passed": False}),
+        dict(row, nudges=1),
+        dict(row, termination="length"),
+        tampered,
+        wrong_final,
+        episode(20),
+    ]
+    out = tmp_path / "dataset"
+    run = write_run(tmp_path / "teacher-run", rows)
+    export([run], out, prefer=["preferred"], max_per_family=1)
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["input"] == 8 and manifest["kept"] == 1
+    assert manifest["dropped"] == {
+        "duplicate": 1,
+        "failed": 1,
+        "nudged": 1,
+        "abnormal_stop": 1,
+        "tool_result_mismatch": 1,
+        "replay_failed": 1,
+        "family_cap": 1,
+    }
+    assert manifest["source_runs"] == [run.name]
+    assert manifest["balance"]["teacher"] == {"preferred": 1}
+    ((name, digest),) = manifest["shards"].items()
+    data = (out / name).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == digest
+    sample = json.loads(data)
+    assert sample["teacher"] == "preferred"
+    assert sample["prompt"] == row["messages"]
+    schemas = {tool["function"]["name"]: tool for tool in sample["tools"]}
+    for tool in schemas.values():
+        assert tool["type"] == "function"
+        assert tool["function"]["parameters"]["type"] == "object"
+    for turn, reply in zip(sample["prompt"], sample["prompt"][1:], strict=False):
+        if "tool_calls" in turn:
+            (call,) = turn["tool_calls"]
+            assert turn["role"] == "assistant" and call["type"] == "function"
+            assert call["function"]["name"] in schemas
+            assert isinstance(json.loads(call["function"]["arguments"]), dict)
+            assert reply["role"] == "tool" and reply["tool_call_id"] == call["id"]
+            assert isinstance(reply["content"], str)
+
+
+def test_non_train_requires_opt_in(tmp_path):
+    run = write_run(tmp_path / "run", [episode(), {"split": "dev"}])
+    out = tmp_path / "out"
+    with pytest.raises(ValueError, match="unexpected split 'dev'"):
+        export([run / "episodes.jsonl"], out)
+    assert not out.exists()
+    assert export([run], out, skip_non_train=True)["dropped"] == {"non_train": 1}
+
+
+def test_unreported_nudge(tmp_path):
+    row = episode()
+    row["messages"].insert(-1, {"role": "user", "content": "Try again"})
+    run = write_run(tmp_path / "run", [row])
+    assert export([run], tmp_path / "out")["dropped"] == {"invalid_turn": 1}

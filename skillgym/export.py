@@ -1,0 +1,170 @@
+"""Export replay-verified pilot episodes as Halo tool-calling SFT conversations."""
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from collections import Counter
+from itertools import islice
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from skillgym import __version__
+from skillgym.specs import generate
+
+
+class ReplayError(ValueError):
+    """A logged trajectory disagrees with its reconstructed episode."""
+
+
+def replay(row):
+    match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
+    if not match:
+        raise ReplayError("item_mismatch")
+    item = generate(row["seed"], "train", row["family"], int(match[1]), match[2] == "-b")
+    metadata = item.metadata()
+    if any(row[k] != v for k, v in json.loads(json.dumps(metadata)).items()):
+        raise ReplayError("item_mismatch")
+    env = item.episode(row["condition"])
+    prompt = row["messages"]
+    prefix = env.messages(row["prompt_arm"])
+    if prompt[: len(prefix)] != prefix:
+        raise ReplayError("prompt_mismatch")
+    turns = iter(prompt[len(prefix) :])
+    final = None
+    for turn in turns:
+        if turn["role"] != "assistant" or final is not None:
+            raise ReplayError("invalid_turn")
+        calls = turn.get("tool_calls", [])
+        if not calls:
+            final = turn["content"]
+            if not isinstance(final, str):
+                raise ReplayError("invalid_turn")
+            continue
+        for call in calls:
+            fn = call["function"]
+            args = fn["arguments"]
+            try:
+                args = json.loads(args) if isinstance(args, str) else args
+            except ValueError as exc:
+                raise ReplayError("invalid_call") from exc
+            if call["type"] != "function" or not call["id"] or not isinstance(args, dict):
+                raise ReplayError("invalid_call")
+            result = env.call(fn["name"], args)
+            reply = next(turns, {})
+            if reply.get("role") != "tool" or reply.get("tool_call_id") != call["id"]:
+                raise ReplayError("tool_result_mismatch")
+            try:
+                logged = json.loads(reply["content"])
+            except (TypeError, ValueError) as exc:
+                raise ReplayError("tool_result_mismatch") from exc
+            if json.dumps(logged, sort_keys=True) != json.dumps(result, sort_keys=True):
+                raise ReplayError("tool_result_mismatch")
+    if not isinstance(final, str) or not env.grade(env.events, final)["passed"]:
+        raise ReplayError("replay_failed")
+    return {
+        "prompt": prompt,
+        "tools": env.tools(),
+        **{k: metadata[k] for k in ("item_id", "family", "domain", "rule_shapes")},
+        "teacher": row["model"],
+    }
+
+
+def export(runs, out, prefer=(), max_per_family=None, skip_non_train=False):
+    if max_per_family is not None and max_per_family < 1:
+        raise ValueError("max_per_family must be positive")
+    paths = []
+    for run in runs:
+        files = sorted(run.rglob("episodes.jsonl")) if run.is_dir() else [run]
+        if not files:
+            raise ValueError(f"No episodes.jsonl under {run}")
+        paths.extend(files)
+    priority = {teacher: i for i, teacher in enumerate(prefer)}
+    selected = {}
+    dropped = Counter()
+    total = 0
+    for path in paths:
+        with path.open() as stream:
+            for line_number, line in enumerate(stream, 1):
+                row = json.loads(line)
+                total += 1
+                if row["split"] != "train":
+                    if not skip_non_train or row["split"] not in ("dev", "test", "external"):
+                        raise ValueError(f"{path.name}:{line_number}: unexpected split {row['split']!r}")
+                    dropped["non_train"] += 1
+                elif row["nudges"] != 0:
+                    dropped["nudged"] += 1
+                elif row["termination"] != "stop":
+                    dropped["abnormal_stop"] += 1
+                elif row["verdict"]["passed"] is not True:
+                    dropped["failed"] += 1
+                else:
+                    try:
+                        sample = replay(row)
+                    except ReplayError as exc:
+                        dropped[str(exc)] += 1
+                        continue
+                    except (KeyError, TypeError, ValueError) as exc:
+                        raise ValueError(f"{path.name}:{line_number}: malformed episode") from exc
+                    key = sample["item_id"]
+                    rank = priority.get(sample["teacher"], len(prefer))
+                    if key in selected:
+                        dropped["duplicate"] += 1
+                        if selected[key][0] <= rank:
+                            continue
+                    selected[key] = (rank, sample)
+
+    balance = {key: Counter() for key in ("family", "domain", "rule_shape", "teacher")}
+    kept = []
+    for _, sample in selected.values():
+        if balance["family"][sample["family"]] == max_per_family:
+            dropped["family_cap"] += 1
+            continue
+        for key in ("family", "domain", "teacher"):
+            balance[key][sample[key]] += 1
+        balance["rule_shape"].update(sample["rule_shapes"])
+        kept.append(sample)
+    manifest = {
+        "skillgym_version": __version__,
+        "source_runs": [p.resolve().parent.name if p.name == "episodes.jsonl" else p.name for p in paths],
+        "input": total,
+        "kept": len(kept),
+        "dropped": dropped,
+        "balance": balance,
+        "shards": {},
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists() and any(out.iterdir()):
+        raise ValueError("Output directory must be new or empty")
+    with TemporaryDirectory(dir=out.parent) as tmp:
+        stage = Path(tmp) / "dataset"
+        stage.mkdir()
+        rows = iter(kept)
+        while batch := list(islice(rows, 1000)):
+            name = f"train-{len(manifest['shards']):05d}.jsonl"
+            digest = hashlib.sha256()
+            with (stage / name).open("wb") as stream:
+                for sample in batch:
+                    data = (json.dumps(sample, ensure_ascii=False) + "\n").encode()
+                    digest.update(data)
+                    stream.write(data)
+            manifest["shards"][name] = digest.hexdigest()
+        (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        stage.replace(out)
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs", type=Path, nargs="+", required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--prefer", nargs="+", default=[], help="Teacher models in descending priority")
+    parser.add_argument("--max-per-family", type=int)
+    parser.add_argument("--skip-non-train", action="store_true")
+    args = parser.parse_args()
+    sys.stdout.write(json.dumps(export(**vars(args)), indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()
