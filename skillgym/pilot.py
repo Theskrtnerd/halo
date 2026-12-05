@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from skillgym import __version__
+from skillgym import __version__, realskills
 from skillgym.episode import CONDITIONS, Episode
 from skillgym.policies import play
 from skillgym.rendering import render
@@ -158,6 +158,9 @@ def items(options):
     if getattr(options, "suite", "synthetic") == "sopbench":
         yield from select(options.sopbench_root, options.n, options.seed, options.shelf_size)
         return
+    if getattr(options, "suite", "synthetic") == "realskills":
+        yield from realskills.select(options.n, options.seed, options.shelf_size)
+        return
     families = options.families
     i = 0
     cycle = 0
@@ -211,7 +214,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("base-url", "model", "api-key-file"):
         parser.add_argument("--" + name, required=False)
-    parser.add_argument("--suite", choices=("synthetic", "sopbench"), default="synthetic")
+    parser.add_argument("--suite", choices=("synthetic", "sopbench", "realskills"), default="synthetic")
     parser.add_argument("--sopbench-root", type=Path)
     parser.add_argument("--split", choices=("train", "dev", "test", "external"))
     parser.add_argument("--allow-test", action="store_true")
@@ -241,9 +244,9 @@ def main():
         / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
     )
     o = parser.parse_args()
-    o.split = o.split or ("external" if o.suite == "sopbench" else "dev")
-    if (o.split == "external") != (o.suite == "sopbench"):
-        parser.error("SOPBench requires --split external")
+    o.split = o.split or ("external" if o.suite != "synthetic" else "dev")
+    if (o.split == "external") != (o.suite != "synthetic"):
+        parser.error(f"{o.suite} requires --split external for external suites")
     o.families = [f for group in o.families for f in group.split(",")]
     if not set(o.families) <= set(FAMILIES):
         parser.error(f"unknown family; choose from {FAMILIES}")
@@ -254,7 +257,7 @@ def main():
     if o.out.resolve().is_relative_to(REPO):
         parser.error("output must be outside checkout")
     verify_splits()
-    if o.suite == "sopbench":
+    if o.suite != "synthetic":
         try:
             selected = list(items(o))
         except (ValueError, FileNotFoundError) as exc:
@@ -262,7 +265,7 @@ def main():
         if o.render:
             env = selected[0].episode(o.condition)
             initial_messages = env.messages(o.prompt_arm)
-            final = scripted(env)
+            final = realskills.scripted(env) if o.suite == "realskills" else scripted(env)
             print(json.dumps({"messages": initial_messages, "events": env.events, "final": final}, indent=2))  # noqa: T201
             return
     if o.render:
@@ -292,7 +295,7 @@ def main():
     o.out.mkdir(parents=True, exist_ok=True)
     records = []
     with (o.out / "episodes.jsonl").open("x") as stream, ThreadPoolExecutor(o.workers) as pool:
-        for row in pool.map(lambda item: run_episode(item, o, key), selected if o.suite == "sopbench" else items(o)):
+        for row in pool.map(lambda item: run_episode(item, o, key), selected if o.suite != "synthetic" else items(o)):
             stream.write(json.dumps(row) + "\n")
             stream.flush()
             records.append(
