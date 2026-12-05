@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from skillgym import __version__, realskills
+from skillgym import __version__, mcptriggers, realskills
 from skillgym.episode import CONDITIONS, Episode
 from skillgym.policies import play
 from skillgym.rendering import render
@@ -61,7 +61,8 @@ def run_episode(item: PilotItem, options, key):
     final = ""
     termination = "max_turns"
     nudges = 0
-    for _ in range(options.max_turns):
+    first_move = isinstance(env, mcptriggers.TriggerEpisode)
+    for _ in range(min(options.max_turns, 2) if first_move else options.max_turns):
         try:
             reply = completion(options, key, messages, env.tools(), item.seed)
             choice = reply["choices"][0]
@@ -78,7 +79,12 @@ def run_episode(item: PilotItem, options, key):
             if not calls:
                 termination = choice.get("finish_reason", "stop")
                 content = message.get("content") or ""
-                if termination == "stop" and "STATUS:" not in content and nudges < options.empty_turn_nudges:
+                if (
+                    not first_move
+                    and termination == "stop"
+                    and "STATUS:" not in content
+                    and nudges < options.empty_turn_nudges
+                ):
                     # Halo's environments nudge a turn with neither a tool call nor an answer and retry it.
                     nudges += 1
                     messages.append({"role": "user", "content": UNFINISHED_TURN_NUDGE})
@@ -86,6 +92,11 @@ def run_episode(item: PilotItem, options, key):
                 if termination == "stop":
                     final = content
                 break
+            if first_move:
+                for i, call in enumerate(calls):
+                    if call["function"]["name"] == "load_skill":
+                        calls = calls[: i + 1]
+                        break
             if len(env.events) + len(calls) > options.max_tool_calls:
                 termination = "tool_call_budget"
                 break
@@ -97,9 +108,15 @@ def run_episode(item: PilotItem, options, key):
                     args = fn["arguments"]
                 result = env.call(fn["name"], args)
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
+            if first_move and calls[-1]["function"]["name"] == "load_skill":
+                termination = "first_load"
+                break
         except (RuntimeError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
             termination = f"request_error: {exc}".replace(key, "[redacted]")
             break
+    verdict = env.grade(env.events, final)
+    if first_move and termination not in ("first_load", "stop"):
+        verdict.update(passed=False, trigger_correct=False, trigger_clean=False)
     return {
         "skillgym_version": __version__,
         **item.metadata(),
@@ -110,7 +127,7 @@ def run_episode(item: PilotItem, options, key):
         "max_tokens": options.max_tokens,
         "messages": messages,
         "event_log": env.events,
-        "verdict": env.grade(env.events, final),
+        "verdict": verdict,
         "token_usage": dict(usage),
         "latency_seconds": time.monotonic() - start,
         "termination": termination,
@@ -146,6 +163,16 @@ def summarize(rows):
         "tool_errors",
     )
     result = {m: rate(sum(bool(v[m]) for v in rows), sum(v[m] is not None for v in rows)) for m in metrics}
+    if "expected_skill" in rows[0]:
+        confusion = {}
+        for row in rows:
+            confusion.setdefault(row["expected_skill"] or "(none)", Counter())[row["predicted_skill"] or "(none)"] += 1
+        hits = sum(v["passed"] and v["expected_skill"] is not None for v in rows)
+        result.update(
+            trigger_precision=rate(hits, sum(v["predicted_skill"] is not None for v in rows)),
+            trigger_recall=rate(hits, sum(v["expected_skill"] is not None for v in rows)),
+            skill_confusion=confusion,
+        )
     return dict(
         n=n,
         **result,
@@ -155,6 +182,11 @@ def summarize(rows):
 
 
 def items(options):
+    if getattr(options, "suite", "synthetic") == "mcptriggers":
+        if options.condition != "shelf":
+            raise ValueError("mcptriggers requires --condition shelf")
+        yield from mcptriggers.select(options.mcp_servers_root, options.n, options.seed)
+        return
     if getattr(options, "suite", "synthetic") == "sopbench":
         yield from select(options.sopbench_root, options.n, options.seed, options.shelf_size)
         return
@@ -214,7 +246,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("base-url", "model", "api-key-file"):
         parser.add_argument("--" + name, required=False)
-    parser.add_argument("--suite", choices=("synthetic", "sopbench", "realskills"), default="synthetic")
+    parser.add_argument("--suite", choices=("synthetic", "sopbench", "realskills", "mcptriggers"), default="synthetic")
+    parser.add_argument("--mcp-servers-root", type=Path)
     parser.add_argument("--sopbench-root", type=Path)
     parser.add_argument("--split", choices=("train", "dev", "test", "external"))
     parser.add_argument("--allow-test", action="store_true")
@@ -265,6 +298,9 @@ def main():
         if o.render:
             env = selected[0].episode(o.condition)
             initial_messages = env.messages(o.prompt_arm)
+            if o.suite == "mcptriggers":
+                print(json.dumps(initial_messages, indent=2))  # noqa: T201
+                return
             final = realskills.scripted(env) if o.suite == "realskills" else scripted(env)
             print(json.dumps({"messages": initial_messages, "events": env.events, "final": final}, indent=2))  # noqa: T201
             return
