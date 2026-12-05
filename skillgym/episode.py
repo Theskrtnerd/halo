@@ -135,8 +135,13 @@ class Episode:
         return {"error": error} if error else result
 
 
-def messages(item, condition, arm, loaded, document):
-    system = "Use the register tools to carry out the request. Load a shelf procedure if its description fits. Reference paths are relative to the shelf root. Include exactly one line STATUS: done or STATUS: blocked - <reason> in your final reply."
+def messages(item, condition, arm, loaded, document, introduction=None):
+    if introduction is None:
+        introduction = (
+            "Use the register tools to carry out the request. Load a shelf procedure if its description fits. "
+            "Reference paths are relative to the shelf root."
+        )
+    system = introduction + " Include exactly one line STATUS: done or STATUS: blocked - <reason> in your final reply."
     if arm == "reminder":
         system += " Check the shelf before acting."
     elif arm == "evidence_contract":
