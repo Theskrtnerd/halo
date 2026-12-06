@@ -46,6 +46,21 @@ def harmony_messages(messages):
             yield message
 
 
+def harmony_decision(messages, item_id):
+    """Sample a single teacher decision, keeping analysis in its target only."""
+    turns = list(harmony_messages(messages))
+    positions = [i for i, msg in enumerate(turns) if msg["role"] == "assistant"]
+    if not positions:
+        raise ValueError(f"No teacher decision for {item_id}")
+    choice = int(hashlib.sha256(item_id.encode()).hexdigest(), 16)
+    index = positions[choice % len(positions)]
+    history = [dict(msg) for msg in turns[:index]]
+    for msg in history:
+        if msg.get("tool_calls"):
+            msg.pop("content", None)
+    return history, turns[index]
+
+
 def replay(row):
     match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
     if row.get("suite") == "desk":

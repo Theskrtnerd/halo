@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from skillgym.export import export, harmony_messages
+from skillgym.export import export, harmony_decision, harmony_messages
 from skillgym.policies import play
 from skillgym.specs import generate
 
@@ -146,3 +146,22 @@ def test_harmony_serializes_tool_rounds_and_retains_reasoning():
     ]
     with pytest.raises(ValueError, match="out of order"):
         list(harmony_messages([turn, *reversed(replies)]))
+
+
+def test_harmony_decision_drops_past_analysis_but_supervises_current_reasoning():
+    call = {"id": "a", "function": {"name": "read", "arguments": "{}"}}
+    messages = [
+        {"role": "user", "content": "read it"},
+        {"role": "assistant", "tool_calls": [call], "reasoning_content": "open it"},
+        {"role": "tool", "tool_call_id": "a", "content": "ok"},
+        {"role": "assistant", "content": "done", "reasoning_content": "finished"},
+    ]
+    observed = {}
+    for item in range(16):
+        history, target = harmony_decision(messages, str(item))
+        observed[len(history)] = (history, target)
+    assert observed[1] == (messages[:1], {"role": "assistant", "tool_calls": [call], "content": "open it"})
+    assert observed[3] == (
+        [messages[0], {"role": "assistant", "tool_calls": [call]}, messages[2]],
+        {"role": "assistant", "thinking": "finished", "content": "done"},
+    )
