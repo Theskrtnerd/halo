@@ -20,10 +20,10 @@ def render(skill, seed):
         f"name: {skill.name}",
         f"description: {skill.description}",
         "---",
-        purpose,
+        purpose if skill.workflow == "routing" else f"Desk guide: {skill.intent}.",
         "",
         "## When to use",
-        f"Follow this guide when asked to {d.intents[skill.index]}.",
+        f"Follow this guide when asked to {skill.intent}.",
         "",
     ]
     if skill.workflow != "routing":
@@ -36,12 +36,16 @@ def render(skill, seed):
             lines.extend(["| Stage | Instruction |", "|---|---|"])
             lines.extend(f"| {i} | {rule} |" for i, rule in enumerate(rules, 1))
         return "\n".join(lines)
+    lines.append("The request is already filed. Submit it to the assigned desk to complete routing.")
     fields = ["hold_codes"]
     if "order" in skill.shapes:
         fields.append("sequence")
     if "note" in skill.shapes:
         fields.append("wording")
     fields.extend(["routes"] if "lookup" in skill.shapes else ["threshold", "standard", "exception"])
+    if "exception_lookup" in skill.shapes:
+        fields.remove("exception")
+        fields.append("routes")
     policy_fields = ", ".join(fields)
     instructions = [f"Read the record with inspect_record, using the request's {d.key}."]
     if "nested" in skill.shapes:
@@ -97,6 +101,8 @@ def render(skill, seed):
         if "lookup" in skill.shapes
         else f"Select exception if {d.metric} exceeds threshold, or standard otherwise"
     )
+    if "exception_lookup" in skill.shapes:
+        select = f"If {d.metric} exceeds threshold, look up {d.category} in routes. Otherwise select standard"
     instructions.append(f"{select}. Call {d.dispatch} once with that value as {d.destination}, then stop.")
     lines.append(("## Checklist", "## Working through the request", "## Desk instructions")[style])
     lines.extend(f"{i}. {sentence}" for i, sentence in enumerate(instructions, 1))

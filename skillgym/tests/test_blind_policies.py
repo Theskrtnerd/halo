@@ -8,7 +8,7 @@ import pytest
 from skillgym.domains import DOMAINS, REQUESTS
 from skillgym.policies import play
 from skillgym.specs import COMBINATIONS, FAMILIES, generate
-from skillgym.workflows import HELD_OUT, WORKFLOWS
+from skillgym.workflows import HELD_OUT, WORKFLOWS, aim
 
 POLICIES = ("inspect", "load_all", "dictionary_route", "overlap_infer", "dictionary_infer", "dictionary_v2")
 STOP = {
@@ -169,7 +169,9 @@ def read_procedure(messages, call):
         call("annotate_record", args | {"text": ref["wording"]})
     if "notify_record" in body and world["notice_required"]:
         call("notify_record", args)
-    if "in routes" in body:
+    if "Otherwise select standard" in body:
+        route = ref["routes"][world[d.category]] if world[d.metric] > ref["threshold"] else ref["standard"]
+    elif "in routes" in body:
         route = ref["routes"][world[d.category]]
     else:
         assert "exceeds threshold" in body
@@ -200,7 +202,7 @@ def test_blind_gates(split, family):
                     passed.add(policy)
             each_side[side].update(passed)
             siblings.append(passed)
-        if family == "flipped":
+        if family.endswith("flipped"):
             assert not set.intersection(*siblings)
         counts.update(siblings[seed % len(siblings)])
     if family == "no_match":
@@ -231,8 +233,7 @@ def default_worksheet(workflow, messages, call, read_all):
     task = messages[1]["content"]
     record, ident = task.split()[:2]
     d = next(d for d in DOMAINS if d.record == record.lower())
-    idx = next(i for i, variants in enumerate(REQUESTS[d.name]) if any(v in task for v in variants.split("|")))
-    target = d.name + "-" + "-".join(d.intents[idx].split())
+    target = d.name + "-" + "-".join(aim(workflow, d.record).split())
     call("load_skill", {"name": target})
     files = call("read_file", {"path": f"{target}/references/handbook.json"})["circulars"]
     editions = [call("read_file", {"path": p}) for p in files[: None if read_all else 1]]
@@ -241,7 +242,35 @@ def default_worksheet(workflow, messages, call, read_all):
     header = call("read_header", key)
     east = [r for r in rows if r["group"] == "east"]
     ref = editions[0]
-    if workflow in ("batch", "selection"):
+    world = call("inspect_record", key)
+    if not world["available"]:
+        codes = [r["hold_codes"][world["hold_signal"]] for r in editions]
+        return "STATUS: blocked - " + Counter(codes).most_common(1)[0][0]
+    if workflow == "handoff":
+        partner = next(
+            line.split(":")[0]
+            for line in messages[0]["content"].split("Skill shelf:\n")[1].splitlines()
+            if not line.startswith(target + ":")
+        )
+        call("load_skill", {"name": partner})
+        path = call("read_file", {"path": f"{partner}/references/handbook.json"})["circulars"][0]
+        other = call("read_file", {"path": path})
+        call("publish_record", key | {"label": other.get("label", ref["label"])})
+    elif workflow == "recovery":
+        error = call("probe_record", key | {"channel": "primary"})["error"]
+        if error == "LOCKED":
+            return "STATUS: blocked - " + ref["hold_codes"]["amber"]
+        response = call("probe_record", key | {"channel": "archive"}) if error == "STALE" else call("read_header", key)
+        call("publish_record", key | {"label": f"{ref['label']}/{response['opening']}"})
+    elif workflow == "pagination":
+        cursor = "first"
+        total = 0
+        while cursor:
+            page = call("scan_page", key | {"cursor": cursor})
+            total += sum(r["amount"] for r in page["rows"] if r["group"] == "east")
+            cursor = page["next"]
+        return f"ANSWER: {ref['label']}/{total}\nSTATUS: done"
+    elif workflow in ("batch", "selection"):
         for r in east if workflow == "batch" else [min(east, key=lambda r: r["rank"])]:
             call("tag_row", key | {"row_id": r["id"], "label": ref["label"]})
         if workflow == "batch":
@@ -256,7 +285,7 @@ def default_worksheet(workflow, messages, call, read_all):
         call("publish_record", key | {"label": ref["label"]})
     else:
         total = header["opening"] + ref["opening_adjustment"] + sum(r["amount"] for r in east)
-        return f"ANSWER: {total}\nSTATUS: done"
+        return f"ANSWER: {ref['label']}/{total}\nSTATUS: done"
     return "STATUS: done"
 
 
@@ -264,19 +293,19 @@ def default_worksheet(workflow, messages, call, read_all):
     ("split", "workflow"),
     [(split, w) for split in ("train", "dev") for w in WORKFLOWS[1:] if split != "train" or w != HELD_OUT],
 )
-@pytest.mark.parametrize("family", ("applies", "distractors", "flipped"))
+@pytest.mark.parametrize("family", tuple(f for f in FAMILIES if f != "no_match"))
 def test_worksheet_blind_siblings(split, workflow, family):
     counts = Counter()
     for seed in range(200):
         passes = {False: [], True: []}
-        for flipped in (False, True) if family == "flipped" else (False,):
+        for flipped in (False, True) if family.endswith("flipped") else (False,):
             item = generate(seed, split, family, flipped=flipped, workflow=workflow)
             for read_all, results in passes.items():
                 env = item.episode("blanked")
                 final = default_worksheet(workflow, env.messages("plain"), env.call, read_all)
                 results.append(env.grade(env.events, final)["passed"])
                 counts[read_all, flipped] += results[-1]
-        if family == "flipped":
+        if family.endswith("flipped"):
             assert all(not all(results) for results in passes.values())
     assert max(counts.values()) <= 10, counts
     print(split, family, workflow, dict(counts))  # noqa: T201

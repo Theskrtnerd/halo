@@ -195,10 +195,7 @@ def items(options):
         yield from realskills.select(options.n, options.seed, options.shelf_size)
         return
     workflow = getattr(options, "workflow", None)
-    if workflow and workflow != "routing" and options.families == list(FAMILIES):
-        families = ["applies", "flipped"]
-    else:
-        families = options.families
+    families = options.families
     i = 0
     cycle = 0
     sweep = 0
@@ -273,7 +270,7 @@ def main():
         ("seed", 0),
         ("n", 20),
         ("workers", 2),
-        ("max-turns", 12),
+        ("max-turns", 24),
         ("max-tokens", 4096),
         ("timeout", 60),
         ("empty-turn-nudges", 0),

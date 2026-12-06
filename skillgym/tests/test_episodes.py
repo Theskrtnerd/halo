@@ -39,7 +39,7 @@ def test_generated_contract(split):
                 assert item.required[-1] != other.required[-1]
                 env = Episode(other)
                 assert grade(other, env.events, play(env))["passed"]
-    assert covered == {shape for s in CATALOG if s.domain.split == split for shape in s.shapes}
+    assert covered == {shape for s in CATALOG if s.domain.split == split for shape in s.shapes} | {"exception_lookup"}
 
 
 def test_splits():
@@ -315,7 +315,7 @@ def test_operation_scope_is_explicit(split, family):
         env = Episode(item)
         body = env.document(item.skill)
         steps = "\n".join(re.findall(r"^\d+\. (.+)$", body, re.M))
-        operations = {name for name in env.schemas if name.endswith("_record") and name != "publish_record"}
+        operations = {name for name in env.schemas if name.endswith("_record") and name not in ("publish_record", "probe_record")}
         named = {tool for tool in operations if re.search(rf"\b{tool}\b", steps)}
         assert named == {step.tool for step in item.required}, item.id
         exclusion = re.search(r"^Operations to skip: (.+)\.$", body, re.M)[1]

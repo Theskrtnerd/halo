@@ -11,6 +11,7 @@ import pytest
 from skillgym import pilot
 from skillgym.episode import Episode
 from skillgym.specs import generate
+from skillgym.workflows import WORKFLOWS, workflow_choices
 
 
 def test_native_round_trip(monkeypatch):
@@ -148,6 +149,15 @@ def test_tool_call_budget_ends_the_episode(monkeypatch):
     sent = _scripted_endpoint(monkeypatch, [_inspect_call(item, str(i)) for i in range(6)])
     row = pilot.run_episode(item, _options(max_tool_calls=2), "fixture-token")
     assert row["termination"] == "tool_call_budget" and len(row["event_log"]) == 2 and len(sent) == 3
+
+
+@pytest.mark.parametrize("split", ("train", "dev"))
+def test_pilot_samples_only_workflow_choices(split):
+    opts = SimpleNamespace(split=split, n=120, families=["applies"], shelf_size=4, seed=31, allow_test=False)
+    assert {item.skill.workflow for item in pilot.items(opts)} == set(workflow_choices(split))
+    for workflow in set(WORKFLOWS) - set(workflow_choices("dev")):
+        opts.workflow = workflow
+        assert next(pilot.items(opts)).skill.workflow == workflow
 
 
 def test_pilot_pair_sampling():

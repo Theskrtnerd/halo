@@ -20,7 +20,7 @@ class ReplayError(ValueError):
 
 def replay(row):
     match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
-    if not match or not row["item_id"].startswith("v3-"):
+    if not match or not row["item_id"].startswith("v4-"):
         raise ReplayError("item_mismatch")
     item = generate(row["seed"], "train", row["family"], int(match[1]), match[2] == "-b", workflow=row["workflow"])
     metadata = item.metadata()
