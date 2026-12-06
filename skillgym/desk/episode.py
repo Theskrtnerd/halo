@@ -69,7 +69,7 @@ class Episode(World):
             answer = source["owner"]
         elif proc:
             required.add(("read_file", source["evidence"]))
-            data = json.loads(self.original_files[source["evidence"]][0])
+            data = json.loads(self.original_files[source["evidence"]][0])["measurements"]
             if self.item.family == "balance-review":
                 measure = abs(data["ledger"] - data["supporting"]) if "ledger" in data else None
             elif self.item.family == "variance-brief":

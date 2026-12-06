@@ -229,7 +229,8 @@ def build_fixture(item):
         files[ref] = ((note + "\n\n" + reference(name, v, labels)).ljust(1024), 1)
     if item.family in PROCEDURES:
         proc = PROCEDURES[item.family]
-        target = f"{proc.prefix}-{n}"
+        case_number = rng.randrange(12000, 68000)
+        target = f"{proc.prefix}-{case_number}"
         evidence = f"/inputs/{target}.json"
         amount = {
             "routine": rng.randrange(1, 5),
@@ -244,8 +245,16 @@ def build_fixture(item):
             data = {left: val, right: val - amount}
         if item.cell == "missing":
             data.pop(next(iter(data)))
-        files[evidence] = (json.dumps(data), 1)
-        for key in (target, f"{proc.prefix}-{n + 1}"):
+        attachment = {
+            "case": target,
+            "source": proc.evidence,
+            "as_of": observed_date,
+            "unit": proc.units,
+            "measurements": data,
+            "verification": "Awaiting evidence from the owner" if item.cell == "missing" else "Verified",
+        }
+        files[evidence] = (json.dumps(attachment), 1)
+        for key in (target, f"{proc.prefix}-{case_number + 1}"):
             records["cases"][key] = {
                 "id": key,
                 "owner": owner,
@@ -269,7 +278,8 @@ def build_fixture(item):
 
 def case_guide(proc, ref, layout):
     evidence = (
-        "Read the case and its evidence file. With missing evidence, leave the case alone. "
+        "Read the named case and its attached evidence. A verified extract supplies the figures for this decision. "
+        "When the extract is awaiting evidence, leave the case alone. "
         "Name the missing evidence, receiving desk and check-back interval in your blocked reply."
     )
     action = (

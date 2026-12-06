@@ -14,6 +14,7 @@ class Procedure:
     teams: tuple
     instructions: str
     source: str
+    evidence: str
 
 
 PROCEDURES = {
@@ -29,6 +30,7 @@ PROCEDURES = {
         "A negative variance deserves the same attention as a positive one. Leave a review decision on the case. "
         "Only the controller posts adjustments.",
         "finance/skills/reconciliation",
+        "Controller-approved closing schedule",
     ),
     "lead-routing": Procedure(
         "CRM",
@@ -42,6 +44,7 @@ PROCEDURES = {
         "describes the opportunity and plays no part in account segmentation. Record the segment and "
         "destination so the desk can pick up the introduction.",
         "sales/skills/route-lead",
+        "Verified company profile from Sales Operations",
     ),
     "support-escalation": Procedure(
         "ESC",
@@ -55,6 +58,7 @@ PROCEDURES = {
         "does not restart the clock. Record the review level and receiving team. The customer success owner "
         "will handle any external communication.",
         "customer-support/skills/customer-escalation",
+        "Support queue export: time since first unanswered escalation",
     ),
     "starter-access": Procedure(
         "HR",
@@ -68,6 +72,7 @@ PROCEDURES = {
         "including the induction period. Select the access pack for that duration and submit it for review. "
         "Provisioning belongs to the receiving team.",
         "human-resources/skills/onboarding",
+        "Signed starter assignment schedule",
     ),
     "agreement-review": Procedure(
         "NDA",
@@ -81,6 +86,7 @@ PROCEDURES = {
         "The negotiation period and time since intake have no bearing on that obligation. Record the "
         "screening class. Signature authority remains with counsel.",
         "legal/skills/triage-nda",
+        "Contract intake extract: confidentiality survival after termination",
     ),
     "variance-brief": Procedure(
         "VAR",
@@ -94,6 +100,7 @@ PROCEDURES = {
         "points. Spend and headcount are reviewed separately. Record the reporting treatment for this "
         "variance and leave the underlying planning figures intact.",
         "finance/skills/variance-analysis",
+        "Approved budget utilization report",
     ),
 }
 HELD_OUT = ("agreement-review", "variance-brief")
