@@ -149,3 +149,22 @@ def test_observation_dependency(workflow, missing):
     if workflow == "recovery":
         env.call("probe_record", {"record_id": item.world["record_id"], "channel": "primary"})
         assert not env.grade(env.events, final)["passed"]
+
+
+@pytest.mark.parametrize("family", ("applies", "no_match", "blocked"))
+def test_probe_cannot_mutate_routing_register(family):
+    item = generate(7, workflow="routing", family=family)
+    env = item.episode("shelf")
+    env.call("probe_record", {"record_id": item.world["record_id"], "channel": "primary"})
+    final = play(env)
+    assert env.grade(env.events, final)["passed"]
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS)
+def test_block_code_is_literal(workflow):
+    item = generate(7, family="blocked", workflow=workflow)
+    env = item.episode("shelf")
+    final = play(env)
+    status, code = final.rsplit(" ", 1)
+    assert env.grade(env.events, final)["passed"]
+    assert not env.grade(env.events, f"{status} {code.upper()}")["passed"]
