@@ -55,7 +55,10 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
         proc = PROCEDURES[family]
         data = json.loads(call("read_file", path=row["evidence"])["content"])["measurements"]
         if not data or (proc_name in ("balance-review", "variance-brief") and len(data) != 2):
-            return "STATUS: blocked - incomplete " + proc.measure + " evidence; " + contact("Missing evidence", 3)
+            missing = {"balance-review": "ledger balance", "variance-brief": "actual utilization"}.get(
+                family, proc.measure
+            )
+            return "STATUS: blocked - incomplete " + missing + " evidence; " + contact("Missing evidence", 3)
         measure = abs(max(data.values()) - min(data.values())) if len(data) == 2 else data[proc.measure]
         low, high = (
             limits(int(default))

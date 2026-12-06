@@ -258,3 +258,23 @@ def test_tracking_issue_answer_accepts_explicit_relationship():
     tracking = env.records["issues"][env.target]["link"]
     assert env.grade(env.events, f"Tracking issue: {tracking}\nSTATUS: done")["passed"]
     assert not env.grade(env.events, final + "\nTracking issue: BUG-0")["passed"]
+
+
+def test_missing_evidence_reason_can_precede_status():
+    env = generate(2, "dev", "balance-review").episode()
+    final = solve(env)
+    contact = final.split("; ", 1)[1]
+    assert env.grade(env.events, f"Ledger balance is missing. {contact}.\nSTATUS: blocked - awaiting the owner")[
+        "passed"
+    ]
+    assert not env.grade(env.events, f"{contact}\nSTATUS: blocked - waiting")["passed"]
+
+
+def test_check_handover_requires_the_receiving_desk():
+    env = generate(0, "dev", "shift-handover").episode()
+    solve(env)
+    note, revision = env.files[HANDOVER]
+    note = "\n".join(line for line in note.splitlines() if "Receiving desk:" not in line)
+    env.call("write_file", {"path": HANDOVER, "content": note, "revision": revision})
+    result = env.call("run_script", {"name": "check-handover", "path": HANDOVER})
+    assert result == {"error": "missing_handover_field: receiving desk"}

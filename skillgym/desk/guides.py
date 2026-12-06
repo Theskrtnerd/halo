@@ -14,7 +14,7 @@ ISSUE = """Use this procedure when support brings a new reproduction to the main
 
 Read the incoming issue, then check the issue index for earlier open reports. Compare the affected component and the recorded failure signature together. Similar titles often describe different faults. When several open issues match, use the earliest by opening date. Keep the original report intact so that its subscribers can follow the investigation.
 
-Read the desk note at {ref} for the disposition the component maintainers currently accept. Apply it to the incoming report only. If its signature is missing, leave the tracker alone and tell support which evidence is missing. If there is no open match, leave the report for investigation. If the relationship and disposition are already correct, there is nothing to update. Tell support which issue tracks the work."""
+Read the desk note at {ref} for the disposition the component maintainers currently accept. Apply it to the incoming report only. If its signature is missing, leave the tracker alone and tell support which evidence is missing. If there is no open match, leave the report for investigation. If the relationship and disposition are already correct, retain both when filing the follow-up. Tell support which issue tracks the work."""
 
 DISPOSITIONS = (
     "Close the report and mark it a duplicate of the tracking issue.",

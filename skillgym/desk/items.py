@@ -202,7 +202,7 @@ def build_fixture(item):
             note = ISSUE_NOTE.format(rule=DISPOSITIONS[v % 2])
             labels = ("Confirmed repeat", "Unmatched", "Missing evidence")
             body += (
-                "\nFile the receiving desk and its check-back interval on the incoming issue with follow_up after triage, including for an unmatched issue. With missing evidence, leave the issue untouched and give those details in your reply. "
+                "\nFile the receiving desk and its check-back interval on the incoming issue with follow_up after triage, including for an unmatched issue. With missing evidence, leave the issue untouched and end with STATUS: blocked, giving the reason, desk and interval. "
                 "The rota covers all three outcomes. The incoming signature field is the only accepted source of the reporter’s signature. If it is empty, return the missing-evidence handoff immediately. There is no signature to recover elsewhere in the tracker."
             )
         elif name == FAMILIES[1]:

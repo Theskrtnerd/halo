@@ -180,5 +180,7 @@ def parse_fields(content):
 def validate_handover(content):
     """Check labeled fields after normalizing Markdown emphasis and whitespace."""
     fields = parse_fields(content)
-    if not all(fields.get(k) for k in ("incident", "owner", "next update", "symptom", "priority")):
-        raise ValueError("missing_handover_field")
+    required = ("incident", "owner", "next update", "symptom", "priority", "receiving desk")
+    missing = [key for key in required if not fields.get(key)]
+    if missing:
+        raise ValueError("missing_handover_field: " + ", ".join(missing))
