@@ -384,7 +384,7 @@ def process_dataset(args: EnvironmentalGRPOScriptArguments, tokenizer, ds):
     return DatasetDict(processed)
 
 
-def main():
+def main(trainer_class=DistributedAsyncEnvironmentalGRPOTrainer, dataset_setup=load_script_datasets):
     args, env_config, async_config, grpo_config, model_config, dist_args = parse_script_args(
         EnvironmentalGRPOScriptArguments,
         EnvironmentConfig,
@@ -447,7 +447,7 @@ def main():
     )
 
     # The trainer gets dataset_presharded so it does not re-shard a per-rank load.
-    ds, dataset_presharded = load_script_datasets(
+    ds, dataset_presharded = dataset_setup(
         args,
         parallelism_config,
         conversation_field=args.prompt_field,
@@ -573,7 +573,7 @@ def main():
         max_seq_len=full_trajectory_tokens,
     )
     export_processor = load_export_processor(model_config, args, tokenizer)
-    trainer = DistributedAsyncEnvironmentalGRPOTrainer(
+    trainer = trainer_class(
         model=model,
         args=grpo_config,
         train_dataset=train_dataset,

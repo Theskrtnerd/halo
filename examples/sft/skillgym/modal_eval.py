@@ -70,13 +70,21 @@ def neutral_base(model):
 @app.function(
     image=image, gpu="H100", volumes={str(store): volume}, timeout=1200, max_containers=1, scaledown_window=2
 )
-def evaluate(tuned: bool, control: str = "", recipe: str = "", seed: int = 7300, blanked: bool = False):
+def evaluate(
+    tuned: bool, control: str = "", recipe: str = "", seed: int = 7300, blanked: bool = False, grpo: str = ""
+):
     os.chdir("/checkout")
     name = "sft" if tuned else "base"
     model = store / "merged" if tuned else Path((store / "base_path").read_text())
     if recipe:
         name = f"{recipe}-{seed}"
         model = store / "diagnosis" / name / "merged"
+    if grpo:
+        run, step = grpo.split("/")
+        if not run.isidentifier() or not step.isdecimal() or control or recipe:
+            raise ValueError("Use --grpo RUN/STEP on its own")
+        model = store / "grpo-v42-pilot" / run / f"merged-{step}"
+        name = f"grpo-{run}-{step}"
     if control:
         name = control
     if control == "neutral":
@@ -123,7 +131,7 @@ def evaluate(tuned: bool, control: str = "", recipe: str = "", seed: int = 7300,
         cases = [("mix", 112, []), ("handoff", 48, ["--workflow", "handoff"]), ("desk", 48, ["--suite", "desk"])]
         if control == "neutral":
             cases = [case for case in cases if case[0] != "handoff"]
-        if tuned or blanked:
+        if tuned or blanked or grpo:
             cases.append(("blanked", 112, []))
         for case, count, flags in cases:
             dest = store / "pilot" / name / case
@@ -173,5 +181,7 @@ def evaluate(tuned: bool, control: str = "", recipe: str = "", seed: int = 7300,
 
 
 @app.local_entrypoint()
-def main(tuned: bool = False, control: str = "", recipe: str = "", seed: int = 7300, blanked: bool = False):
-    evaluate.remote(tuned, control, recipe, seed, blanked)
+def main(
+    tuned: bool = False, control: str = "", recipe: str = "", seed: int = 7300, blanked: bool = False, grpo: str = ""
+):
+    evaluate.remote(tuned, control, recipe, seed, blanked, grpo)

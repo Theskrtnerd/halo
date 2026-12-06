@@ -18,6 +18,10 @@ def main():
     config = yaml.safe_load((root / source).read_text())
     config["model_name_or_path"] = args.model
     if args.family != "gpt-oss":
+        if args.method == "grpo":
+            config.update(lora_r=8, lora_alpha=16, lora_target_modules=["q_proj", "k_proj", "v_proj", "o_proj"])
+            config["environment_kwargs"]["carry_reasoning"] = True
+            config.pop("routing_replay", None)
         for key in ("reset_sinks", "rollout_stop_tokens", "attn_implementation"):
             config.pop(key, None)
     if args.family == "qwen3":
