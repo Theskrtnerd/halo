@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 from dataclasses import asdict
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from transformers import AutoTokenizer, GenerationConfig
 from halo.data.chat_render import resolve_final_turn_closers
 from halo.data.preprocessed.metadata import PreprocessedDatasetMetadata, PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids
+from skillgym.desk import TRAIN_FAMILIES
 from skillgym.export import combine_decision_labels, harmony_decision, harmony_decisions
 
 MARKER = "<|start|>assistant"
@@ -42,29 +44,60 @@ def episode_rows(tokenizer, row, eos, all_turns):
     yield from combine_decision_labels(decisions)
 
 
-def bake(store, dest, all_turns=False):
+def bake(store, dest, all_turns=False, sources=("teacher",)):
+    if dest.exists():
+        raise FileExistsError(dest)
     model = (store / "base_path").read_text()
     tokenizer = AutoTokenizer.from_pretrained(model)
     template = Path("jinja-templates/gpt-oss/gpt-oss-harmony.jinja").read_text()
     tokenizer.chat_template = template
     eos = resolve_eos_token_ids(tokenizer, generation_config=GenerationConfig.from_pretrained(model))
     splits = {"train": [], "validation": []}
-    teacher = store / "teacher"
-    manifest = json.loads((teacher / "manifest.json").read_text())
-    for name in sorted(manifest["shards"]):
-        if Path(name).name != name or not name.startswith("train-"):
-            raise ValueError(f"Unexpected teacher shard {name}")
-        path = teacher / name
-        if hashlib.sha256(path.read_bytes()).hexdigest() != manifest["shards"][path.name]:
-            raise ValueError(f"Teacher checksum mismatch for {path}")
-        for line in path.open():
-            row = json.loads(line)
-            if row["split"] != "train" or row["workflow"] == "handoff":
-                raise ValueError(row["item_id"])
-            group = row["pair_id"] or row["item_id"]
-            split = "validation" if int(hashlib.sha256(group.encode()).hexdigest(), 16) % 20 == 0 else "train"
-            splits[split].extend(episode_rows(tokenizer, row, eos, all_turns))
-    length = max(len(r["input_ids"]) for rows in splits.values() for r in rows)
+    parity = []
+    for source in sources:
+        teacher = store / source
+        manifest = json.loads((teacher / "manifest.json").read_text())
+        for name in sorted(manifest["shards"]):
+            if Path(name).name != name or not name.startswith("train-"):
+                raise ValueError(f"Unexpected teacher shard {name}")
+            path = teacher / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != manifest["shards"][path.name]:
+                raise ValueError(f"Teacher checksum mismatch for {path}")
+            for line in path.open():
+                row = json.loads(line)
+                if row["split"] != "train" or row["workflow"] == "handoff":
+                    raise ValueError(row["item_id"])
+                if source == "teacher-desk":
+                    if row["suite"] != "desk" or row["family"] not in TRAIN_FAMILIES:
+                        raise ValueError(row["item_id"])
+                    group = f"desk/{row['family']}/{row['seed']}"
+                    if len(parity) < 2:
+                        history, _ = harmony_decision(row["prompt"], row["item_id"])
+                        prefix = tokenizer.apply_chat_template(
+                            history, tools=row["tools"], add_generation_prompt=True, tokenize=False
+                        )
+                        parity.append(
+                            {
+                                "item": row["item_id"],
+                                "messages": history,
+                                "tools": row["tools"],
+                                "ids": tokenizer.encode(prefix, add_special_tokens=False),
+                                "rendered": prefix,
+                            }
+                        )
+                else:
+                    group = row["pair_id"] or row["item_id"]
+                split = "validation" if int(hashlib.sha256(group.encode()).hexdigest(), 16) % 20 == 0 else "train"
+                splits[split].extend(episode_rows(tokenizer, row, eos, all_turns))
+    lengths = sorted(len(r["input_ids"]) for rows in splits.values() for r in rows)
+    length = lengths[-1]
+    print(  # noqa: T201
+        "Baked p50/p95/max",
+        [lengths[math.ceil(len(lengths) * p) - 1] for p in (0.5, 0.95, 1)],
+        "split counts",
+        {k: len(v) for k, v in splits.items()},
+        flush=True,
+    )
     config = PreprocessingConfig(
         model,
         max_length=length,
@@ -87,3 +120,5 @@ def bake(store, dest, all_turns=False):
     )
     DatasetDict({k: Dataset.from_list(v) for k, v in splits.items()}).save_to_disk(str(dest))
     (dest / "metadata.json").write_text(json.dumps(asdict(metadata)))
+    if parity:
+        (dest / "parity.json").write_text(json.dumps(parity))

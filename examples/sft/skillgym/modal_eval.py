@@ -8,7 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import modal
 
@@ -71,7 +71,13 @@ def neutral_base(model):
     image=image, gpu="H100", volumes={str(store): volume}, timeout=1200, max_containers=1, scaledown_window=2
 )
 def evaluate(
-    tuned: bool, control: str = "", recipe: str = "", seed: int = 7300, blanked: bool = False, grpo: str = ""
+    tuned: bool,
+    control: str = "",
+    recipe: str = "",
+    seed: int = 7300,
+    blanked: bool = False,
+    grpo: str = "",
+    desk_run: str = "",
 ):
     os.chdir("/checkout")
     name = "sft" if tuned else "base"
@@ -133,8 +139,33 @@ def evaluate(
             cases = [case for case in cases if case[0] != "handoff"]
         if tuned or blanked or grpo:
             cases.append(("blanked", 112, []))
+        if desk_run:
+            references = store / "diagnosis/desk/parity.json"
+            if references.exists():
+                for row in json.loads(references.read_text()):
+                    request = Request(
+                        "http://127.0.0.1:8000/tokenize",
+                        data=json.dumps({"model": name, "messages": row["messages"], "tools": row["tools"]}).encode(),
+                        headers={"Content-Type": "application/json"},
+                    )
+                    with urlopen(request, timeout=30) as reply:
+                        if json.load(reply)["tokens"] != row["ids"]:
+                            raise ValueError(f"Serving token mismatch for {row['item']}")
+                    print("Matched serving prefix", row["item"], len(row["ids"]), flush=True)  # noqa: T201
+            if not desk_run.isidentifier():
+                raise ValueError("desk_run must be an identifier")
+            cases = [
+                ("shelf", 192, ["--suite", "desk"]),
+                ("blanked", 80, ["--suite", "desk"]),
+                ("mix", 112, []),
+            ]
         for case, count, flags in cases:
             dest = store / "pilot" / name / case
+            if desk_run:
+                dest = store / "desk-eval" / desk_run / case
+                if dest.exists():
+                    raise FileExistsError(dest)
+            desk_case = desk_run and case in ("shelf", "blanked")
             subprocess.run(
                 [
                     "python3",
@@ -148,7 +179,7 @@ def evaluate(
                     "--split",
                     "dev",
                     "--seed",
-                    "7300",
+                    "5100" if desk_case else "7300",
                     "--n",
                     str(count),
                     "--workers",
@@ -158,11 +189,12 @@ def evaluate(
                     "--temperature",
                     "0",
                     "--max-tokens",
-                    "4096",
+                    "8192" if desk_case else "4096",
                     "--timeout",
                     "300",
                     "--out",
                     str(dest),
+                    *(["--empty-turn-nudges", "2"] if desk_case else []),
                     *flags,
                 ],
                 check=True,
@@ -171,6 +203,12 @@ def evaluate(
             summary = json.loads((dest / "summary.json").read_text())
             if summary["terminations"].get("request_error"):
                 raise RuntimeError(f"Request errors in {dest}")
+        if desk_run:
+            directory = store / "desk-eval" / desk_run
+            result = subprocess.check_output(["python3", "-m", "skillgym.desk_eval", str(directory)], timeout=90)
+            (directory / "result.json").write_bytes(result)
+            print(result.decode(), flush=True)  # noqa: T201
+            volume.commit()
     finally:
         server.terminate()
         try:
@@ -182,6 +220,12 @@ def evaluate(
 
 @app.local_entrypoint()
 def main(
-    tuned: bool = False, control: str = "", recipe: str = "", seed: int = 7300, blanked: bool = False, grpo: str = ""
+    tuned: bool = False,
+    control: str = "",
+    recipe: str = "",
+    seed: int = 7300,
+    blanked: bool = False,
+    grpo: str = "",
+    desk_run: str = "",
 ):
-    evaluate.remote(tuned, control, recipe, seed, blanked, grpo)
+    evaluate.remote(tuned, control, recipe, seed, blanked, grpo, desk_run)
