@@ -8,9 +8,6 @@ import pytest
 from skillgym.halo_pilot_train import load_pilot_rows
 from skillgym.halo_rows import build_row
 
-pytestmark = pytest.mark.cpu
-
-
 @pytest.mark.parametrize("split", ["train", "dev"])
 def test_pilot_loads_only_training_items(tmp_path, split):
     row = build_row(1, split, "applies")
@@ -26,3 +23,7 @@ def test_pilot_loads_only_training_items(tmp_path, split):
         assert set(splits) == {"train"}
         assert splits["train"]["id"][:] == [row["id"]]
         assert not sharded
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
