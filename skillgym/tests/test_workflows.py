@@ -147,7 +147,8 @@ def test_observation_dependency(workflow, missing):
             "load_skill",
             {"name": next(s.name for s in item.shelf if s.name not in (item.skill.name, item.skill.partner))},
         )
-        assert not env.grade(env.events, final)["passed"]
+        assert env.grade(env.events, final)["passed"]
+        assert not env.grade(env.events, final)["trigger_clean"]
     if workflow == "recovery":
         env.call("probe_record", {"record_id": item.world["record_id"], "channel": "primary"})
         assert not env.grade(env.events, final)["passed"]
@@ -204,3 +205,11 @@ def test_handoff_allows_receiving_guide_first_but_requires_evidence_before_publi
     for event in remaining + receiving:
         late.call(event["name"], event["arguments"])
     assert not late.grade(late.events, final)["passed"]
+
+
+def test_blocked_handoff_allows_receiving_guide_before_intake():
+    item = generate(9, "dev", "blocked", workflow="handoff")
+    env = item.episode("shelf")
+    env.call("load_skill", {"name": item.skill.partner})
+    final = play(env)
+    assert env.grade(env.events, final)["passed"]

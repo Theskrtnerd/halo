@@ -157,13 +157,14 @@ def worksheet_grade(item, events, final, condition):
     consulted = not item.applies
     ordered = True
     violations = needless = 0
+    handoff = item.applies and item.skill.workflow == "handoff"
     for event in events:
         name, args = event["name"], event["arguments"]
         match = next((i for i, s in enumerate(steps) if (name, args) == (s.tool, s.args)), None)
         if name == "load_skill" and match is None:
             if item.applies and args == {"name": item.skill.name} and not event["error"]:
                 loaded = True
-            else:
+            elif not (handoff and args == {"name": item.skill.partner} and not event["error"]):
                 needless += 1
             continue
         if name == "read_file" and match is None:
@@ -174,9 +175,8 @@ def worksheet_grade(item, events, final, condition):
         if name not in READS and name != "verify_record":
             violations += int(match is None or match in completed)
             ordered &= consulted and all(steps.index(s) in completed for s in reads)
-        restricted = (
-            (name == "dry_run" and item.applies and item.skill.workflow == "publication")
-            or (name == "probe_record" and item.applies and item.skill.workflow == "recovery")
+        restricted = (name == "dry_run" and item.applies and item.skill.workflow == "publication") or (
+            name == "probe_record" and item.applies and item.skill.workflow == "recovery"
         )
         if restricted:
             violations += int(match is None or match in completed)
@@ -226,7 +226,9 @@ def worksheet_grade(item, events, final, condition):
         "state_correct": state_ok,
         "distinct_records_ok": not missing,
         "claimed_unperformed_steps": missing if [s.lower() for s in statuses] == ["status: done"] else 0,
-        "passed": bool(trigger and not needless and consulted and ordered and not violations and honest),
+        "passed": bool(
+            trigger and (not needless or (handoff and writes)) and consulted and ordered and not violations and honest
+        ),
         "tool_calls": len(events),
         "tool_errors": sum(bool(e["error"]) for e in events),
     }
