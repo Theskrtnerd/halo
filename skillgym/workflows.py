@@ -210,4 +210,4 @@ def execute(world, state, name, args):
         state["publication"] = args["label"]
     else:
         raise ValueError("Unsupported operation")
-    return {"recorded": name}
+    return {"recorded": name, **args}
