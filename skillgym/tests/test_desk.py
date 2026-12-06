@@ -161,3 +161,19 @@ def test_blanking_preserves_calls_and_does_not_force_zero_reward(family):
                 assert right["result"]["content"].isspace()
             else:
                 assert left == right
+
+
+def test_handover_can_cite_the_observation_time():
+    item = generate(1215, "dev", "shift-handover")
+    oracle = item.episode()
+    final = solve(oracle)
+    for observed, accepted in (("2026-11-09T11:45Z", True), ("2026-11-09T07:10Z", False)):
+        env = item.episode()
+        for event in oracle.events:
+            args = event["arguments"]
+            if event["name"] == "write_file":
+                args = args | {
+                    "content": args["content"].replace("\n- Next update", f" (observed at {observed})\n- Next update")
+                }
+            env.call(event["name"], args)
+        assert env.grade(env.events, final)["passed"] is accepted

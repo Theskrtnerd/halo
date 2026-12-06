@@ -96,7 +96,7 @@ class Episode(World):
                     and fields.get("incident") == self.target
                     and fields.get("owner") == source["owner"]
                     and fields.get("priority", "").lower() == ("major" if major else "minor")
-                    and fields.get("symptom", "").casefold() == last["symptom"].casefold()
+                    and matches_observation(fields.get("symptom", ""), last)
                     and current["attachment"] == {"path": HANDOVER, "revision": rev}
                     and current["escalated_to"] == (source["lead"] if major else "")
                 )
@@ -129,6 +129,18 @@ class Episode(World):
             "answer_correct": answered,
         }
         return dict(passed=all(checks.values()), **checks)
+
+
+def matches_observation(value, observation):
+    symptom, separator, timestamp = value.strip().rstrip(".").partition(" (observed at ")
+    if " ".join(symptom.casefold().split()) != observation["symptom"].casefold():
+        return False
+    if not separator:
+        return True
+    try:
+        return timestamp.endswith(")") and instant(timestamp[:-1]) == instant(observation["time"])
+    except ValueError:
+        return False
 
 
 def check_trace(events, target, collection, expected_actions, required, artifact, lookup):
