@@ -51,7 +51,7 @@ def test_skillgym_rollout(family):
 
 def test_limits_monitor_and_metadata():
     row = build_row(1, "dev", FAMILIES[0])
-    spec = row["skillgym"] | {"workflow": "diagnostic"}
+    spec = row["skillgym"] | {"workflow": "revision"}
     seen = []
 
     def monitor(messages):
@@ -62,7 +62,7 @@ def test_limits_monitor_and_metadata():
     ids, _ = env.reset([""], [{"skillgym": spec}])
     cut = env.step(ids, ["STATUS: done"], [{"finish_reason": "length"}])[0]
     assert cut.done and cut.truncated
-    assert cut.info["slices"]["workflow"] == "diagnostic"
+    assert cut.info["slices"]["workflow"] == "revision"
     assert cut.trajectory.total_reward == -0.125
     assert cut.info["reward_components"]["reward/objective"] == 0
     assert seen[0][-1]["content"] == "STATUS: done"

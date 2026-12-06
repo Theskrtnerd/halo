@@ -53,6 +53,7 @@ class Skill:
     excluded: str = ""
     workflow: str = "routing"
     side: int = 0
+    partner: str = ""
 
     @property
     def name(self):
@@ -178,6 +179,8 @@ class Item:
             if "lookup" in s.shapes
             else ref["exception" if w[d.metric] > ref["threshold"] else "standard"]
         )
+        if "exception_lookup" in s.shapes and w[d.metric] > ref["threshold"]:
+            route = ref["routes"][w[d.category]]
         return [*ops, Step(d.dispatch, args | {d.destination: route})]
 
     def arguments(self, step):
@@ -208,7 +211,7 @@ def generate(
 ):
     """Sample a synthetic item. workflow_count restricts train to a nested prefix of WORKFLOWS.
 
-    Routing additionally supports no_match, blocked, branch and reference-only controls.
+    All workflows support the same control families.
     Pass workflow="routing" to use only the original workflow with the fixed toolbox.
     """
     if split == "test" and not allow_test:
@@ -219,13 +222,10 @@ def generate(
             raise ValueError("Invalid training workflow count")
         choices = choices[:workflow_count]
     if workflow is None:
-        mixed = family in (None, "applies", "flipped", "distractors")
-        workflow = random.Random(f"workflow/{split}/{seed}").choice(choices) if mixed else "routing"
+        workflow = random.Random(f"workflow/{split}/{seed}").choice(choices)
     if workflow not in choices:
         raise ValueError("Workflow unavailable on this split")
     family = family or "applies"
-    if workflow != "routing" and family not in ("applies", "flipped", "distractors"):
-        raise ValueError("Worksheet workflows support applies, distractors and flipped")
     if (
         split not in COMBINATIONS
         or family not in FAMILIES
@@ -242,6 +242,8 @@ def generate(
     skill = rng.choice(pool)
     if family in ("branch_low", "branch_high", "reference_flipped"):
         skill = replace(skill, shapes=rng.choice([c for c in COMBINATIONS[split] if "threshold" in c]))
+        if workflow == "routing" and family == "reference_flipped":
+            skill = replace(skill, shapes=(*skill.shapes, "exception_lookup"))
     elif family == "flipped" and workflow == "routing":
         # Opposite routing methods, each composed only of rules native to this split.
         choices = [rng.choice([c for c in COMBINATIONS[split] if rule in c]) for rule in ("lookup", "threshold")]
@@ -255,8 +257,13 @@ def generate(
         skill = replace(skill, excluded=notes[near.index])
         near = replace(near, excluded=notes[skill.index])
     if workflow != "routing":
-        skill = replace(skill, workflow=workflow, side=rng.randrange(2) ^ flipped, shapes=(workflow,))
+        skill = replace(
+            skill, workflow=workflow, side=rng.randrange(4) ^ (flipped and family == "flipped"), shapes=(workflow,)
+        )
         near = replace(near, workflow=workflow, side=rng.randrange(2), shapes=(workflow,))
+    if workflow == "handoff":
+        skill = replace(skill, partner=near.name)
+        near = replace(near, workflow="completion")
     shelf = [skill, near] if family != "no_match" else [near]
     shelf += rng.sample(pool, shelf_size - len(shelf))
     rng.shuffle(shelf)
@@ -283,9 +290,11 @@ def generate(
             if s.workflow != "routing":
                 refs[path] = {
                     "label": codes[0],
+                    "alternate": codes[1],
+                    "threshold": rng.randint(1, 99),
                     "opening_adjustment": rng.randrange(100, 999),
                     "limit": rng.randrange(1000, 9999),
-                    "hold_codes": {"amber": rng.choice(("desk_closed", "record_locked"))},
+                    "hold_codes": {"amber": f"hold-{codes[2][-6:]}", "red": f"hold-{codes[3][-6:]}"},
                 }
                 continue
             refs[path] = {
@@ -301,7 +310,7 @@ def generate(
                 ),
             }
         refs[handbook]["circulars"] = circulars
-    key = f"v3-{workflow}-{split}-{family}-{seed}-k{shelf_size}"
+    key = f"v4-{workflow}-{split}-{family}-{seed}-k{shelf_size}"
     item = Item(key, None, family, skill, tuple(shelf), w, refs, seed)
     if workflow != "routing":
         workflows.populate(item, rng)

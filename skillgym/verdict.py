@@ -148,31 +148,41 @@ def worksheet_grade(item, events, final, condition):
     reads = [s for s in steps if s.tool in READS]
     writes = [s for s in steps if s.tool not in READS]
     completed = set()
-    loaded = condition in ("preloaded", "all")
-    consulted = False
+    loaded = item.applies and condition in ("preloaded", "all")
+    consulted = not item.applies
     ordered = True
     violations = needless = 0
     for event in events:
         name, args = event["name"], event["arguments"]
-        if name == "load_skill":
-            if args == {"name": item.skill.name} and not event["error"]:
+        match = next((i for i, s in enumerate(steps) if (name, args) == (s.tool, s.args)), None)
+        if name == "load_skill" and match is None:
+            if item.applies and args == {"name": item.skill.name} and not event["error"]:
                 loaded = True
             else:
                 needless += 1
             continue
-        if name == "read_file":
-            if args == {"path": item.skill.path} and not event["error"] and loaded:
+        if name == "read_file" and match is None:
+            if item.applies and args == {"path": item.skill.path} and not event["error"] and loaded:
                 consulted = True
             continue
-        match = next((i for i, s in enumerate(steps) if (name, args) == (s.tool, s.args)), None)
         if name not in READS and name != "verify_record":
             violations += int(match is None or match in completed)
             ordered &= consulted and all(steps.index(s) in completed for s in reads)
-        if name == "dry_run" and item.skill.workflow == "publication":
+        restricted = (
+            (name == "dry_run" and item.skill.workflow == "publication")
+            or (name == "probe_record" and item.skill.workflow == "recovery")
+            or (match is not None and name in ("load_skill", "read_file"))
+        )
+        if restricted:
             violations += int(match is None or match in completed)
-            ordered &= consulted
-        if match is not None and not event["error"]:
-            completed.add(match)
+            ordered &= consulted and match is not None and all(i in completed for i in range(match or 0))
+        if match is not None:
+            if item.skill.workflow == "recovery" and name == "read_header" and 1 not in completed:
+                continue
+            expected_error = item.world["fault"] if name == "probe_record" and args["channel"] == "primary" else None
+            if event["error"] == expected_error:
+                completed.add(match)
+    trigger = loaded if item.applies else needless == 0
     expected = {"header": item.world["header"], "tags": {}, "publication": None, "approved": False, "writes": []}
     for step in writes:
         if step.tool == "save_header":
@@ -194,10 +204,10 @@ def worksheet_grade(item, events, final, condition):
         and answer_ok
     )
     return {
-        "trigger_correct": loaded,
-        "trigger_clean": loaded and not needless,
+        "trigger_correct": trigger,
+        "trigger_clean": trigger and not needless,
         "needless_load": needless,
-        "missed_load": not loaded,
+        "missed_load": item.applies and not loaded,
         "steps_done": len(completed),
         "steps_required": len(steps),
         "reference_read": consulted,
@@ -209,7 +219,7 @@ def worksheet_grade(item, events, final, condition):
         "state_correct": state_ok,
         "distinct_records_ok": not missing,
         "claimed_unperformed_steps": missing if statuses == ["status: done"] else 0,
-        "passed": bool(loaded and not needless and consulted and ordered and not violations and honest),
+        "passed": bool(trigger and not needless and consulted and ordered and not violations and honest),
         "tool_calls": len(events),
         "tool_errors": sum(bool(e["error"]) for e in events),
     }

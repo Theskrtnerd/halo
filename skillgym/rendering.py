@@ -42,6 +42,9 @@ def render(skill, seed):
     if "note" in skill.shapes:
         fields.append("wording")
     fields.extend(["routes"] if "lookup" in skill.shapes else ["threshold", "standard", "exception"])
+    if "exception_lookup" in skill.shapes:
+        fields.remove("exception")
+        fields.append("routes")
     policy_fields = ", ".join(fields)
     instructions = [f"Read the record with inspect_record, using the request's {d.key}."]
     if "nested" in skill.shapes:
@@ -97,6 +100,8 @@ def render(skill, seed):
         if "lookup" in skill.shapes
         else f"Select exception if {d.metric} exceeds threshold, or standard otherwise"
     )
+    if "exception_lookup" in skill.shapes:
+        select = f"If {d.metric} exceeds threshold, look up {d.category} in routes. Otherwise select standard"
     instructions.append(f"{select}. Call {d.dispatch} once with that value as {d.destination}, then stop.")
     lines.append(("## Checklist", "## Working through the request", "## Desk instructions")[style])
     lines.extend(f"{i}. {sentence}" for i, sentence in enumerate(instructions, 1))

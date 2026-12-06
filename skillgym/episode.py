@@ -25,6 +25,8 @@ def toolbox():
         "route_record": ("Submit to a destination.", "record_id destination"),
         "verify_record": ("Verify a ledger entry.", "record_id entry_id"),
         "annotate_record": ("Append an audit note.", "record_id text"),
+        "scan_page": ("Read a worksheet page.", "record_id cursor"),
+        "probe_record": ("Query the primary reader.", "record_id channel"),
         "list_rows": ("Search the worksheet for associated rows.", "record_id"),
         "read_header": ("Read the worksheet header and opening balance.", "record_id"),
         "dry_run": ("Preview publication under a comparison rule.", "record_id mode limit"),
@@ -81,7 +83,7 @@ class Episode:
             introduction=(
                 "Use the register tools for the request. Open only the applicable shelf procedure. "
                 "For a read-only query include ANSWER: <exact value> on its own line. "
-                "For blockage the reason must be desk_closed or record_locked, as observed in the applicable policy."
+                "For blockage use the exact code from the applicable policy. Follow any documented handoff."
             ),
         )
 
@@ -128,7 +130,7 @@ class Episode:
             elif item.prohibited(name):
                 raise ValueError("Operation declined")
             elif name == "inspect_record" and item.skill.workflow != "routing":
-                result = {d.key: item.world[d.key]}
+                result = {k: item.world[k] for k in (d.key, d.metric, "available", "hold_signal")}
             elif name == "inspect_record":
                 result = item.world.copy()
             elif name == "verify_record":

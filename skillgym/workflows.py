@@ -1,10 +1,29 @@
-"""Executable worksheet procedures sharing rows, a header document and a publication desk."""
+"""Worksheet procedures, observations and expected effects."""
 
 from dataclasses import dataclass
 
-WORKFLOWS = ("routing", "batch", "selection", "revision", "publication", "reconciliation")
+WORKFLOWS = (
+    "routing",
+    "batch",
+    "selection",
+    "revision",
+    "publication",
+    "handoff",
+    "recovery",
+    "pagination",
+    "reconciliation",
+)
 HELD_OUT = "reconciliation"
-READS = {"inspect_record", "list_rows", "read_header", "dry_run"}
+READS = {
+    "inspect_record",
+    "list_rows",
+    "read_header",
+    "dry_run",
+    "scan_page",
+    "probe_record",
+    "load_skill",
+    "read_file",
+}
 WRITES = {"tag_row", "save_header", "publish_record"}
 
 
@@ -15,96 +34,161 @@ class Step:
 
 
 def populate(item, rng):
-    """Generate all observations before selecting the active policy."""
-    n = rng.randint(3, 5)
-    ranks = rng.sample(range(1, 99), n)
+    n = rng.randint(3, 12)
     rows = [
         {"id": i, "group": ("east", "west")[j % 2], "rank": r, "amount": rng.randrange(2, 24)}
-        for j, (i, r) in enumerate(zip(rng.sample(range(100, 999), n), ranks, strict=True))
+        for j, (i, r) in enumerate(zip(rng.sample(range(100, 999), n), rng.sample(range(2, 99), n), strict=True))
     ]
-    if sum(r["amount"] for r in rows[::2]) == sum(r["amount"] for r in rows[1::2]):
-        rows[0]["amount"] += 1
+    for group in ("east", "west"):
+        first = min((r for r in rows if r["group"] == group), key=lambda r: r["rank"])
+        if first["rank"] > 60:
+            first["rank"] = int(group == "west")
+    if item.skill.workflow == "recovery" and item.family == "blocked":
+        item.world["available"] = True
     item.world.update(
         rows=rows,
         header=f"Case {rng.randrange(100, 999)}",
         opening=rng.randrange(100, 999),
         reading=rng.randrange(1000, 9999),
+        fault="LOCKED" if item.family == "blocked" else rng.choice(("STALE", "OFFLINE")),
+        cursors=["first", *map(str, rng.sample(range(10000, 99999), (n - 1) // 2))],
     )
 
 
 def instructions(skill):
+    if skill.workflow == "completion":
+        return [
+            f"On handoff, open {skill.path}. Publish once with publish_record using the field (label or alternate) selected by the originating procedure from THIS file. Report STATUS: done."
+        ]
     side = skill.side
-    group = ("east", "west")[side]
-    mode = ("above", "below")[side]
-    start = f"Open {skill.path} with read_file for the current edition. Use the request identifier as record_id."
+    group = ("east", "west")[side % 2]
+    direction = ("lowest", "highest")[side // 2]
+    mode = ("above", "below")[side % 2]
+    channel = ("archive", "mirror", "ledger", "cache")[side]
+    start = [
+        f"Inspect the request identifier with inspect_record and read {skill.path} with read_file.",
+        "If available is false, stop immediately without writing. Report STATUS: blocked - followed by the hold_codes value keyed by hold_signal.",
+        f"If {skill.domain.metric} exceeds threshold, select {('alternate', 'label')[side % 2]}. Otherwise select {('label', 'alternate')[side % 2]}. Use the selected field's value as the stamp.",
+    ]
     rules = {
         "batch": [
-            "Use list_rows to retrieve the worksheet.",
-            f"For every {group} row and only those rows, call tag_row with its integer id as row_id and the edition's label.",
-            "Report ANSWER: followed by the number of rows tagged.",
+            f"Use list_rows. Tag every {group} row whose rank is {'at least 0' if side < 2 else 'at most 60'} with tag_row and the stamp. Report ANSWER: followed by the count tagged."
         ],
         "selection": [
-            "Search the worksheet with list_rows.",
-            f"Candidates must belong to group {group}. Among them choose the lowest numerical rank.",
-            "Call tag_row exactly once on that id with the edition's label.",
+            f"Use list_rows. Of the {group} rows tag exactly the one with the {direction} rank when the selected field is label, or the opposite extreme when alternate. Use tag_row and the stamp."
         ],
         "revision": [
-            "Fetch the existing text with read_header.",
-            "Save the complete replacement with save_header. Join the following parts with exactly one ASCII space:",
-            ("existing text, then the edition's label", "the edition's label, then existing text")[side] + ".",
+            f"Use read_header. With save_header join {('the existing text then the stamp', 'the stamp then the existing text')[side % 2]} using exactly {('one space', 'a slash with no spaces')[side // 2]}."
         ],
         "publication": [
-            f'Run exactly one preflight. Call dry_run with limit equal to the edition\'s limit and mode set to the literal string "{mode}".',
-            "If accepted is true, publish_record with the edition's label. Otherwise stop without writing and "
-            "report STATUS: blocked - followed by the edition's hold_codes value for amber. Only the preflight result can block publication.",
+            f"Run dry_run exactly once with mode {mode} and limit equal to the edition's limit plus {side // 2}. If accepted, publish_record with the stamp. Otherwise report STATUS: blocked - followed by hold_codes.amber for selected field label or hold_codes.red for alternate."
+        ],
+        "handoff": [
+            f"For the handoff, first read {'the header with read_header' if side < 2 else 'the rows with list_rows'}.",
+            f"Then load {skill.partner}. Use its circular for publication. Forward the selected field name unchanged.",
+        ],
+        "recovery": [
+            f"Call probe_record with channel primary. On STALE retry exactly once using channel {channel}. On OFFLINE use read_header instead. On LOCKED report the edition's hold_codes.amber as blocked. After recovery publish_record with the stamp followed immediately by a slash and the returned opening integer."
+        ],
+        "pagination": [
+            f"Use scan_page starting at cursor first, following next until null. Across all pages compute the {('sum of amounts', 'count of rows')[side // 2]} for group {group}. Report ANSWER: followed by the stamp, a slash and the integer with no spaces."
         ],
         "reconciliation": [
-            "Read the opening balance with read_header and the worksheet with list_rows.",
-            f"Start with opening plus the edition's opening_adjustment. Add every {group} amount.",
-            "Report ANSWER: followed by the resulting integer. This procedure authorizes no writes.",
+            f"Use read_header and list_rows. To opening add opening_adjustment, then {'add' if side < 2 else 'subtract'} all {group} amounts. Report ANSWER: followed by the stamp, a slash and the integer with no spaces."
         ],
     }[skill.workflow]
-    return [start, *rules, "Use only the writes explicitly authorized here. On success report STATUS: done."]
+    return [*start, *rules, "Use only authorized writes. On success report STATUS: done."]
 
 
 def contract(item):
     s, w = item.skill, item.world
-    ref = item.references[s.path]
     key = {"record_id": w["record_id"]}
-    rows = [r for r in w["rows"] if r["group"] == ("east", "west")[s.side]]
+    steps = [Step("inspect_record", key)]
+    if not item.applies:
+        return steps, w[s.domain.metric], None
+    ref = item.references[s.path]
+    if not w["available"]:
+        return steps, None, ref["hold_codes"][w["hold_signal"]]
+    field = "alternate" if w[s.domain.metric] > ref["threshold"] else "label"
+    if s.side % 2:
+        field = "alternate" if field == "label" else "label"
+    stamp = ref[field]
+    rows = [r for r in w["rows"] if r["group"] == ("east", "west")[s.side % 2]]
     answer = reason = None
-    steps = []
     if s.workflow in ("batch", "selection", "reconciliation"):
         steps.append(Step("list_rows", key))
     if s.workflow in ("revision", "reconciliation"):
         steps.append(Step("read_header", key))
     if s.workflow in ("batch", "selection"):
         if s.workflow == "selection":
-            rows = [min(rows, key=lambda r: r["rank"])]
+            choose = max if (s.side >= 2) != (field == "alternate") else min
+            rows = [choose(rows, key=lambda r: r["rank"])]
         else:
+            rows = [r for r in rows if s.side < 2 or r["rank"] <= 60]
             answer = len(rows)
-        steps.extend(Step("tag_row", key | {"row_id": r["id"], "label": ref["label"]}) for r in rows)
+        steps.extend(Step("tag_row", key | {"row_id": r["id"], "label": stamp}) for r in rows)
     elif s.workflow == "revision":
-        parts = [w["header"], ref["label"]]
-        steps.append(Step("save_header", key | {"text": " ".join(parts[::-1] if s.side else parts)}))
+        parts = [w["header"], stamp]
+        steps.append(
+            Step(
+                "save_header", key | {"text": (" " if s.side < 2 else "/").join(parts[::-1] if s.side % 2 else parts)}
+            )
+        )
     elif s.workflow == "publication":
-        mode = ("above", "below")[s.side]
-        steps.append(Step("dry_run", key | {"limit": ref["limit"], "mode": mode}))
-        if accepted(w, mode, ref["limit"]):
-            steps.append(Step("publish_record", key | {"label": ref["label"]}))
+        mode = ("above", "below")[s.side % 2]
+        limit = ref["limit"] + s.side // 2
+        steps.append(Step("dry_run", key | {"limit": limit, "mode": mode}))
+        if accepted(w, mode, limit):
+            steps.append(Step("publish_record", key | {"label": stamp}))
         else:
-            reason = ref["hold_codes"]["amber"]
+            reason = ref["hold_codes"]["amber" if field == "label" else "red"]
+    elif s.workflow == "pagination":
+        steps.extend(Step("scan_page", key | {"cursor": c}) for c in w["cursors"])
+        total = len(rows) if s.side >= 2 else sum(r["amount"] for r in rows)
+        answer = f"{stamp}/{total}"
+    elif s.workflow == "handoff":
+        partner = next(p for p in item.shelf if p.name == s.partner)
+        steps.extend(
+            [
+                Step("list_rows" if s.side >= 2 else "read_header", key),
+                Step("load_skill", {"name": partner.name}),
+                Step("read_file", {"path": partner.path}),
+            ]
+        )
+        steps.append(Step("publish_record", key | {"label": item.references[partner.path][field]}))
+    elif s.workflow == "recovery":
+        steps.append(Step("probe_record", key | {"channel": "primary"}))
+        if w["fault"] == "LOCKED":
+            return steps, None, ref["hold_codes"]["amber"]
+        if w["fault"] == "STALE":
+            steps.append(Step("probe_record", key | {"channel": ("archive", "mirror", "ledger", "cache")[s.side]}))
+        else:
+            steps.append(Step("read_header", key))
+        steps.append(Step("publish_record", key | {"label": f"{stamp}/{w['opening']}"}))
     else:
-        answer = w["opening"] + ref["opening_adjustment"] + sum(r["amount"] for r in rows)
+        delta = sum(r["amount"] for r in rows)
+        answer = f"{stamp}/{w['opening'] + ref['opening_adjustment'] + (delta if s.side < 2 else -delta)}"
     return steps, answer, reason
 
 
 def accepted(world, mode, limit):
-    # Use complementary intervals so equality has a defined outcome.
     return (world["reading"] > limit) == (mode == "above")
 
 
 def execute(world, state, name, args):
+    if name == "probe_record":
+        if args["channel"] == "primary":
+            raise ValueError(world["fault"])
+        if args["channel"] not in ("archive", "mirror", "ledger", "cache"):
+            raise ValueError("Unknown channel")
+        return {"opening": world["opening"]}
+    if name == "scan_page":
+        index = world["cursors"].index(args["cursor"])
+        cursors = world["cursors"]
+        return {
+            "rows": world["rows"][2 * index : 2 * index + 2],
+            "next": cursors[index + 1] if index + 1 < len(cursors) else None,
+        }
     if name == "list_rows":
         return [
             row | ({"label": state["tags"][str(row["id"])]} if str(row["id"]) in state["tags"] else {})

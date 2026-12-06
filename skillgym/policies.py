@@ -11,7 +11,7 @@ def play(episode, fault=None):
     if item.applies and fault != "never_load" and episode.condition in ("shelf", "length_matched", "blanked"):
         episode.call("load_skill", {"name": item.skill.name})
     if item.skill.workflow != "routing":
-        for path in item.paths:
+        for path in item.paths if item.applies else ():
             episode.call("read_file", {"path": path})
         steps, answer, reason = contract(item)
         for step in steps:
