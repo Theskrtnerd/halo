@@ -1,0 +1,27 @@
+# Untimed starting values. Use a matching tool-aware template and assistant marker for each checkpoint.
+model_name_or_path: unsloth/gpt-oss-20b-BF16
+dataset: /tmp/skillgym-sft/train-*.jsonl
+conversation_field: prompt
+tools_field: tools
+chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"
+train_on_completions_only: true
+reset_sinks: false
+attn_implementation: eager
+use_peft: true
+lora_r: 8
+lora_alpha: 16
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+moe_balancing: none
+packing: false
+max_length: 16384
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+gradient_checkpointing: true
+gradient_checkpointing_kwargs: {use_reentrant: true}
+num_train_epochs: 1
+learning_rate: 0.00002
+report_to: []
+output_dir: /tmp/skillgym-sft-model
