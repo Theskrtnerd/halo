@@ -34,7 +34,7 @@ class PilotTrainer(DistributedAsyncEnvironmentalGRPOTrainer):
         client = self._weight_sync_client.scoring_client
         spec = self.train_dataset[0]["skillgym"]
         messages = SkillGymSession(spec).prompt
-        tools = job_tools()
+        tools = job_tools(spec.get("suite", "synthetic"))
         payload = {
             "model": client.served_model_id(),
             "messages": messages,

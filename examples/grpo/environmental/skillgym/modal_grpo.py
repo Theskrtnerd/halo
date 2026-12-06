@@ -11,7 +11,6 @@ import modal
 
 app = modal.App("skillgym-grpo-v42")
 store = Path("/mnt/skillgym")
-model = store / "diagnosis/wide-7300/merged"
 volume = modal.Volume.from_name("skillgym-sft-v42")
 root = Path(__file__).resolve().parents[4] if modal.is_local() else Path("/checkout")
 recipe = Path("examples/grpo/environmental/skillgym")
@@ -21,7 +20,7 @@ if modal.is_local():
         trainer = trainer.add_local_dir(root / folder, "/checkout/" + folder, ignore=["**/__pycache__/**"])
 
 
-def serve():
+def serve(model):
     address = "127.0.0.1"
     template = "/checkout/jinja-templates/gpt-oss/gpt-oss-harmony.jinja"
     args = [
@@ -100,7 +99,7 @@ def serve():
     scaledown_window=2,
     volumes={str(store): volume},
 )
-def train(steps: int, label: str):
+def train(steps: int, label: str, desk_start: str = ""):
     import yaml  # noqa: PLC0415 (trainer image only)
 
     os.chdir("/checkout")
@@ -115,14 +114,36 @@ def train(steps: int, label: str):
     output.mkdir(parents=True, exist_ok=False)
     hardware = subprocess.check_output(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], timeout=10)
     (output / "hardware.csv").write_bytes(hardware)
+    model = store / "diagnosis" / (desk_start or "wide-7300") / "merged"
+    if desk_start == "base":
+        model = Path((store / "base_path").read_text())
     rows = Path("/tmp/skillgym")
-    subprocess.run(["python", "-m", "skillgym.halo_rows", "--out", str(rows)], timeout=90, check=True)
+    subprocess.run(
+        [
+            "python",
+            "-m",
+            "skillgym.halo_rows",
+            "--out",
+            str(rows),
+            "--suite",
+            "desk" if desk_start else "synthetic",
+            *(["--train-per-family", "120"] if desk_start else []),
+        ],
+        timeout=90,
+        check=True,
+    )
     recipe = Path("examples/grpo/environmental/skillgym")
     config = yaml.safe_load((recipe / "grpo.yaml").read_text())
+    if desk_start:
+        desk_config = yaml.safe_load((recipe / "desk.yaml").read_text())
+        for key in ("max_turns", "rollout_max_tokens", "rollout_max_episode_tokens"):
+            config[key] = desk_config[key]
+        config["environment_kwargs"]["suite"] = "desk"
+        config["rollout_server_configs"][0]["url"] = "http://127.0.0.1:8000"
     config.update(model_name_or_path=str(model), max_steps=steps, save_steps=min(steps, 50), seed=7300)
     path = output / "config.yaml"
     path.write_text(yaml.safe_dump(config))
-    server = serve()
+    server = serve(model)
     try:
         subprocess.run(
             ["bash", str(recipe / "train.sh"), str(path)],
@@ -164,10 +185,12 @@ def merge(label: str, step: int):
 
 
 @app.local_entrypoint()
-def main(steps: int = 10, label: str = "smoke", merge_step: int = 0):
+def main(steps: int = 10, label: str = "smoke", merge_step: int = 0, desk_start: str = ""):
     if not 1 <= steps <= 200 or not label.isidentifier():
         raise ValueError("Expected 1–200 rounds and a simple run label")
     if merge_step:
         merge.remote(label, merge_step)
     else:
-        train.remote(steps, label)
+        if desk_start and desk_start not in ("base", "desk-7300", "desk-7391", "desk_v42-7300"):
+            raise ValueError("Unknown desk starting checkpoint")
+        train.remote(steps, label, desk_start)
