@@ -10,82 +10,85 @@ class Domain:
     record: str
     metric: str
     category: str
-    destination: str
     intents: tuple[str, ...]
 
     @property
     def key(self):
-        return self.record + "_id"
+        return "record_id"
+
+    @property
+    def destination(self):
+        return "destination"
 
     @property
     def dispatch(self):
-        return "route_" + self.record
+        return "route_record"
 
 
 def domain(split, vocabulary, intents):
-    name, record, metric, category, destination = vocabulary.split()
-    return Domain(name, split, record, metric, category, destination, tuple(intents.split("|")))
+    name, record, metric, category = vocabulary.split()
+    return Domain(name, split, record, metric, category, tuple(intents.split("|")))
 
 
 DOMAINS = (
     domain(
         "train",
-        "refund receipt cents tender payment_queue",
+        "refund receipt cents tender",
         "reverse a card charge|issue store credit|replace a lost voucher|cancel a pending refund",
     ),
     domain(
         "train",
-        "inventory lot units warehouse stock_lane",
+        "inventory lot units warehouse",
         "recount the stock|transfer the goods|retire the batch|reserve the last units",
     ),
     domain(
         "train",
-        "access badge days clearance review_desk",
+        "access badge days clearance",
         "renew building access|replace a lost pass|suspend entry rights|change the access zone",
     ),
     domain(
         "train",
-        "printing proof pages finish press_line",
+        "printing proof pages finish",
         "order a reprint|change the binding|approve the artwork|withdraw the print order",
     ),
     domain(
         "train",
-        "library loan days collection lending_desk",
+        "library loan days collection",
         "extend the loan|recall the book|waive the late fee|record a lost copy",
     ),
     domain(
         "train",
-        "repairs ticket hours trade service_desk",
+        "repairs ticket hours trade",
         "schedule a visit|replace a faulty part|reopen the repair|cancel the visit",
     ),
     domain(
         "dev",
-        "expense claim cents cost_center ledger_queue",
+        "expense claim cents cost_center",
         "pay the reimbursement|correct the submitted amount|reopen the expense review|withdraw the expense",
     ),
     domain(
         "dev",
-        "appointment booking minutes clinic calendar_lane",
+        "appointment booking minutes clinic",
         "move the visit to another date|extend the visit duration|cancel the reservation|change the assigned clinician",
     ),
     domain(
         "dev",
-        "incident alert severity service response_queue",
+        "incident alert severity service",
         "assign the initial responder|reopen the investigation|hand over the incident|close the investigation",
     ),
     domain(
         "test",
-        "vendor contract days region sourcing_desk",
+        "vendor contract days region",
         "renew the agreement|amend the terms|activate the agreement|terminate the agreement",
     ),
     domain(
         "test",
-        "moderation appeal reports channel review_queue",
+        "moderation appeal reports channel",
         "reconsider the decision|transfer the review|withdraw the appeal|escalate the dispute",
     ),
     domain(
         "test",
-        "freight manifest kilograms carrier loading_bay",
+        "freight manifest kilograms carrier",
         "release the shipment|divert the cargo|recall the shipment|split the consignment",
     ),
 )

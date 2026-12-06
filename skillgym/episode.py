@@ -2,11 +2,51 @@
 
 import hashlib
 import json
+from copy import deepcopy
 
+from skillgym import workflows
 from skillgym.rendering import render
 from skillgym.verdict import grade
 
 CONDITIONS = ("shelf", "preloaded", "no_skill", "all", "length_matched")
+
+
+def toolbox():
+    """Return fresh OpenAI function schemas, identical for every synthetic rollout."""
+    definitions = {
+        "load_skill": ("Open a shelf procedure.", "name"),
+        "read_file": ("Read a file belonging to an open procedure.", "path"),
+        "inspect_record": ("Inspect a register entry.", "record_id"),
+        "authorize_record": ("Request desk approval.", "record_id"),
+        "seal_record": ("Seal the working copy.", "record_id"),
+        "register_record": ("Log the working copy.", "record_id"),
+        "notify_record": ("Send a change notice.", "record_id"),
+        "override_record": ("Force an administrative override.", "record_id"),
+        "route_record": ("Submit to a destination.", "record_id destination"),
+        "verify_record": ("Verify a ledger entry.", "record_id entry_id"),
+        "annotate_record": ("Append an audit note.", "record_id text"),
+        "list_rows": ("Search the worksheet for associated rows.", "record_id"),
+        "read_header": ("Read the worksheet header and opening balance.", "record_id"),
+        "dry_run": ("Preview publication under a comparison rule.", "record_id mode limit"),
+        "tag_row": ("Set a worksheet row label.", "record_id row_id label"),
+        "save_header": ("Replace the worksheet header.", "record_id text"),
+        "publish_record": ("Publish the worksheet under a label.", "record_id label"),
+    }
+    tools = []
+    for name, (description, fields) in definitions.items():
+        properties = {
+            k: {"type": "integer" if k in ("entry_id", "row_id", "limit") else "string"} for k in fields.split()
+        }
+        parameters = {
+            "type": "object",
+            "properties": properties,
+            "required": list(properties),
+            "additionalProperties": False,
+        }
+        tools.append(
+            {"type": "function", "function": {"name": name, "description": description, "parameters": parameters}}
+        )
+    return tools
 
 
 class Episode:
@@ -22,7 +62,9 @@ class Episode:
             for s in item.shelf
             if condition == "all" or (condition == "preloaded" and item.applies and s == item.skill)
         }
-        self.schemas = self._schemas()
+        self.schemas = {t["function"]["name"]: t["function"] for t in toolbox()}
+        if item.skill.workflow != "routing":
+            self.state.update(header=item.world["header"], tags={}, publication=None)
 
     def document(self, skill):
         if self.condition == "blanked":
@@ -46,52 +88,6 @@ class Episode:
     def grade(self, events, final):
         return grade(self.item, events, final, self.condition)
 
-    def _schemas(self):
-        d = self.item.skill.domain
-        tools = {}
-
-        def add(name, desc, params):
-            tools[name] = {
-                "name": name,
-                "description": desc,
-                "parameters": {
-                    "type": "object",
-                    "properties": {k: {"type": t, "description": label} for k, (t, label) in params.items()},
-                    "required": list(params),
-                    "additionalProperties": False,
-                },
-            }
-
-        key = {d.key: ("string", f"Identifier of the {d.record}.")}
-        for verb, desc in (
-            ("inspect", "Read the current register entry"),
-            ("authorize", "Request desk approval"),
-            ("seal", "Seal the working copy"),
-            ("register", "Log the working copy"),
-            ("notify", "Send the change notice"),
-            ("override", "Force an administrative override"),
-        ):
-            add(verb + "_" + d.record, f"{desc} for this {d.record}.", key)
-        add(
-            d.dispatch,
-            f"Submit the {d.record} to a destination.",
-            key | {d.destination: ("string", "Desk routing code.")},
-        )
-        add(
-            "verify_" + d.record,
-            "Verify one supporting ledger entry.",
-            key | {"entry_id": ("integer", "Ledger entry number.")},
-        )
-        add("annotate_" + d.record, "Append an audit note.", key | {"text": ("string", "Exact note to store.")})
-        if self.condition != "no_skill":
-            add("load_skill", "Open a procedure from the shelf.", {"name": ("string", "Shelf name.")})
-            add(
-                "read_file",
-                "Read a reference belonging to an open procedure.",
-                {"path": ("string", "Full reference path printed in the procedure or index.")},
-            )
-        return tools
-
     def signatures(self):
         return self.schemas
 
@@ -114,7 +110,7 @@ class Episode:
                 raise ValueError("Invalid tool arguments")
             if name == "load_skill":
                 s = next((s for s in item.shelf if s.name == args["name"]), None)
-                if s is None:
+                if s is None or self.condition == "no_skill":
                     raise ValueError("Unknown shelf name")
                 self.loaded.add(s.name)
                 result = self.document(s)
@@ -125,15 +121,21 @@ class Episode:
                 result = item.references[path]
             elif args[d.key] != item.world[d.key]:
                 raise ValueError("Record not found")
+            elif name in (workflows.READS | workflows.WRITES) - {"inspect_record"}:
+                if "rows" not in item.world:
+                    raise ValueError("No associated worksheet")
+                result = workflows.execute(item.world, self.state, name, args)
             elif item.prohibited(name):
                 raise ValueError("Operation declined")
-            elif name == "inspect_" + d.record:
+            elif name == "inspect_record" and item.skill.workflow != "routing":
+                result = {d.key: item.world[d.key]}
+            elif name == "inspect_record":
                 result = item.world.copy()
-            elif name == "verify_" + d.record:
+            elif name == "verify_record":
                 if args["entry_id"] not in item.world["entries"]:
                     raise ValueError("Unknown supporting entry")
                 result = {"verified_entry": args["entry_id"]}
-            elif name == "authorize_" + d.record:
+            elif name == "authorize_record":
                 self.state["approved"] = True
                 result = {"approval": "granted"}
             else:
@@ -145,6 +147,7 @@ class Episode:
             error = str(exc)
         digest = hashlib.sha256(json.dumps(self.state, sort_keys=True).encode()).hexdigest()
         self.events.append({"name": name, "arguments": args, "result": result, "error": error, "state_hash": digest})
+        self.events[-1]["state"] = deepcopy(self.state)
         return {"error": error} if error else result
 
 

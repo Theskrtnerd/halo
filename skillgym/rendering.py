@@ -2,6 +2,8 @@
 
 import random
 
+from skillgym.workflows import instructions as worksheet_instructions
+
 
 def render(skill, seed):
     d = skill.domain
@@ -24,6 +26,16 @@ def render(skill, seed):
         f"Follow this guide when asked to {d.intents[skill.index]}.",
         "",
     ]
+    if skill.workflow != "routing":
+        rules = worksheet_instructions(skill)
+        if style == 0:
+            lines.extend(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
+        elif style == 1:
+            lines.append(" ".join(rules))
+        else:
+            lines.extend(["| Stage | Instruction |", "|---|---|"])
+            lines.extend(f"| {i} | {rule} |" for i, rule in enumerate(rules, 1))
+        return "\n".join(lines)
     fields = ["hold_codes"]
     if "order" in skill.shapes:
         fields.append("sequence")
@@ -31,7 +43,7 @@ def render(skill, seed):
         fields.append("wording")
     fields.extend(["routes"] if "lookup" in skill.shapes else ["threshold", "standard", "exception"])
     policy_fields = ", ".join(fields)
-    instructions = [f"Read the record with inspect_{d.record}, using the request's {d.key}."]
+    instructions = [f"Read the record with inspect_record, using the request's {d.key}."]
     if "nested" in skill.shapes:
         instructions.append(
             f"Read {skill.path} with read_file. Follow active_bulletin by calling read_file a second time with that exact path. "
@@ -64,24 +76,22 @@ def render(skill, seed):
     for shape in skill.shapes:
         if shape == "approval":
             instructions.append(
-                f"Request sign-off once with authorize_{d.record}. After the grant, continue to the routing step."
+                "Request sign-off once with authorize_record. After the grant, continue to the routing step."
             )
         elif shape == "distinct":
             instructions.append(
-                f"Use verify_{d.record} once for each integer in entries. Verify every listed entry before routing."
+                "Use verify_record once for each integer in entries. Verify every listed entry before routing."
             )
         elif shape == "order":
             instructions.append(
-                f"Perform seal_{d.record} and register_{d.record} in the order listed under sequence in the policy."
+                "Perform seal_record and register_record in the order listed under sequence in the policy."
             )
         elif shape == "conditional":
             instructions.append(
-                f"If notice_required is true, call notify_{d.record} before routing. Otherwise leave notifications off."
+                "If notice_required is true, call notify_record before routing. Otherwise leave notifications off."
             )
         elif shape == "note":
-            instructions.append(
-                f"Call annotate_{d.record} once with text equal to the policy's wording, before routing."
-            )
+            instructions.append("Call annotate_record once with text equal to the policy's wording, before routing.")
     select = (
         f"Look up the record's {d.category} in routes"
         if "lookup" in skill.shapes

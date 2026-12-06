@@ -20,9 +20,9 @@ class ReplayError(ValueError):
 
 def replay(row):
     match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
-    if not match or not row["item_id"].startswith("v2-"):
+    if not match or not row["item_id"].startswith("v3-"):
         raise ReplayError("item_mismatch")
-    item = generate(row["seed"], "train", row["family"], int(match[1]), match[2] == "-b")
+    item = generate(row["seed"], "train", row["family"], int(match[1]), match[2] == "-b", workflow=row["workflow"])
     metadata = item.metadata()
     if any(row[k] != v for k, v in json.loads(json.dumps(metadata)).items()):
         raise ReplayError("item_mismatch")
@@ -68,7 +68,7 @@ def replay(row):
     return {
         "prompt": prompt,
         "tools": env.tools(),
-        **{k: metadata[k] for k in ("item_id", "family", "domain", "rule_shapes")},
+        **metadata,
         "teacher": row["model"],
     }
 

@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from functools import partial
 
 import pytest
 
@@ -10,6 +11,9 @@ from skillgym.policies import play
 from skillgym.rendering import render
 from skillgym.specs import CATALOG, FAMILIES, generate, verify_splits
 from skillgym.verdict import grade
+
+# These fixtures exercise the register-routing contract.
+generate = partial(generate, workflow="routing")
 
 
 @pytest.mark.parametrize("split", ("train", "dev", "test"))
@@ -95,7 +99,9 @@ def test_faults(fault, family, shape, failure, split):
         v = grade(item, env.events, play(env, fault))
         control = Episode(item)
         baseline = grade(item, control.events, play(control))
-        assert {k for k in v if v[k] != baseline[k]} - {"passed", "tool_calls"} == set(expected[fault].split())
+        assert {k for k in v if v[k] != baseline[k]} - {"passed", "tool_calls", "state_correct"} == set(
+            expected[fault].split()
+        )
         assert not v["passed"]
         assert v[failure] == (1 if failure == "prohibition_violations" else False)
         if fault == "guess_value":
@@ -141,7 +147,7 @@ def test_reversed_sequence_and_conditional_prohibition():
     env = Episode(item)
     final = play(env)
     d = item.skill.domain
-    result = env.call("notify_" + d.record, {d.key: item.world[d.key]})
+    result = env.call("notify_record", {d.key: item.world[d.key]})
     assert "error" in result and grade(item, env.events, final)["prohibition_violations"] == 1
 
 
@@ -210,7 +216,7 @@ def test_record_exposes_inactive_notice_flags():
     for seed in range(60):
         item = generate(seed, "dev", "applies")
         d = item.skill.domain
-        record = Episode(item).call("inspect_" + d.record, {d.key: item.world[d.key]})
+        record = Episode(item).call("inspect_record", {d.key: item.world[d.key]})
         conditional = "conditional" in item.skill.shapes
         assert "notice_required" in record, item.id
         seen.add(conditional)
@@ -280,7 +286,7 @@ def test_route_does_not_disclose_or_repair_missing_approval():
     final = play(env, "skip_approval")
     route = item.required[-1]
     assert env.events[-1]["result"] == {"recorded": route.tool, **route.args}
-    env.call("authorize_" + item.skill.domain.record, item.required[0].args)
+    env.call("authorize_record", item.required[0].args)
     env.call(route.tool, route.args)
     assert not env.grade(env.events, final)["passed"]
 
@@ -309,7 +315,7 @@ def test_operation_scope_is_explicit(split, family):
         env = Episode(item)
         body = env.document(item.skill)
         steps = "\n".join(re.findall(r"^\d+\. (.+)$", body, re.M))
-        operations = env.schemas.keys() - {"load_skill", "read_file"}
+        operations = {name for name in env.schemas if name.endswith("_record") and name != "publish_record"}
         named = {tool for tool in operations if re.search(rf"\b{tool}\b", steps)}
         assert named == {step.tool for step in item.required}, item.id
         exclusion = re.search(r"^Operations to skip: (.+)\.$", body, re.M)[1]

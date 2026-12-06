@@ -86,7 +86,9 @@ def test_prompt_conditions_and_interval():
         text = env.messages("plain")[0]["content"]
         assert (item.skill.path in text) == (condition == "preloaded")
         assert (item.skill.name in text) == (condition != "no_skill")
-        assert ("load_skill" in env.signatures()) == (condition != "no_skill")
+        assert "load_skill" in env.signatures()
+        if condition == "no_skill":
+            assert "error" in env.call("load_skill", {"name": item.skill.name})
     assert pilot.rate(5, 10)["wilson95"] == pytest.approx([0.23659, 0.76341], abs=1e-5)
 
 

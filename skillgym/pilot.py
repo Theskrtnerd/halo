@@ -17,6 +17,7 @@ from skillgym.policies import play
 from skillgym.sopbench import scripted, select
 from skillgym.specs import FAMILIES, generate, verify_splits
 from skillgym.suites import PilotItem
+from skillgym.workflows import WORKFLOWS
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -193,7 +194,11 @@ def items(options):
     if getattr(options, "suite", "synthetic") == "realskills":
         yield from realskills.select(options.n, options.seed, options.shelf_size)
         return
-    families = options.families
+    workflow = getattr(options, "workflow", None)
+    if workflow and workflow != "routing" and options.families == list(FAMILIES):
+        families = ["applies", "flipped"]
+    else:
+        families = options.families
     i = 0
     cycle = 0
     sweep = 0
@@ -216,6 +221,7 @@ def items(options):
                     options.shelf_size,
                     flip,
                     allow_test=options.allow_test,
+                    workflow=workflow,
                 )
                 i += 1
             cycle += 1
@@ -235,9 +241,10 @@ def summarize_runs(rows):
             ("family", [row["family"]]),
             ("domain", [row["domain"]]),
             ("rule_shape", row["rule_shapes"]),
+            ("workflow", [row["workflow"]] if "workflow" in row else []),
         ):
             for label in labels:
-                groups[group].setdefault(label, []).append(row["verdict"])
+                groups.setdefault(group, {}).setdefault(label, []).append(row["verdict"])
     return {
         "skillgym_version": __version__,
         "overall": summarize(verdicts),
@@ -260,6 +267,7 @@ def main():
     parser.add_argument("--temperature", type=float)
     parser.add_argument("--condition", "--skills-in-context", choices=(*CONDITIONS, "blanked"), default="shelf")
     parser.add_argument("--prompt-arm", choices=("plain", "reminder", "evidence_contract"), default="plain")
+    parser.add_argument("--workflow", choices=WORKFLOWS)
     parser.add_argument("--families", nargs="+", default=list(FAMILIES))
     for name, default in (
         ("seed", 0),
@@ -312,7 +320,7 @@ def main():
             print(json.dumps({"messages": initial_messages, "events": env.events, "final": final}, indent=2))  # noqa: T201
             return
     if o.render:
-        item = generate(o.seed, o.split, o.families[0], o.shelf_size, allow_test=o.allow_test)
+        item = generate(o.seed, o.split, o.families[0], o.shelf_size, allow_test=o.allow_test, workflow=o.workflow)
         env = Episode(item, o.condition)
         final = play(env)
         print(  # noqa: T201
@@ -342,7 +350,11 @@ def main():
             stream.write(json.dumps(row) + "\n")
             stream.flush()
             records.append(
-                {k: row[k] for k in ("verdict", "termination", "token_usage", "family", "domain", "rule_shapes")}
+                {
+                    k: row[k]
+                    for k in ("verdict", "termination", "token_usage", "family", "domain", "rule_shapes", "workflow")
+                    if k in row
+                }
             )
     summary = summarize_runs(records)
     (o.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
