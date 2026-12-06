@@ -1,0 +1,55 @@
+# Starting values for one training GPU plus a separate Halo vLLM server. Memory and throughput unmeasured.
+model_name_or_path: unsloth/gpt-oss-20b-BF16
+attn_implementation: eager  # preserves GPT-OSS sinks on Hopper; FA4 is also available on Blackwell
+reset_sinks: false
+chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+force_chat_template: true
+rollout_stop_tokens: ["<|call|>"]
+use_chunked_grpo_logprobs: true
+expert_parallel_size: 1
+use_peft: true
+lora_r: 8
+lora_alpha: 16
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+moe_balancing: none
+
+environment_type: skillgym
+dataset: /tmp/skillgym/train.jsonl
+context_fields: [skillgym]
+environment_kwargs:
+  tool_success_reward: 0.0
+  tool_error_penalty: 0.0
+  max_tool_calls_per_turn: 1
+  max_length_cutoff_recoveries: 0
+  max_observation_chars: 0
+  carry_reasoning: true
+max_turns: 16
+rewards:
+  - source: environment
+
+rollout_server_configs:
+  - url: http://localhost:8000
+    group_port: 51216
+rollout_actor_budget: 8
+max_concurrent_rollouts: 8
+enable_prefetch: false
+rollout_max_tokens: 2048
+rollout_max_episode_tokens: 8192
+rollout_temperature: 1.0
+rollout_top_p: 1.0
+beta: 0.0
+drop_degenerate_groups: true
+num_generations: 8
+num_generations_eval: 1
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+gradient_checkpointing: true
+gradient_checkpointing_kwargs: {use_reentrant: true}
+learning_rate: 0.000002
+max_steps: 100
+eval_strategy: "no"
+logging_steps: 1
+save_completions: true
+report_to: []
+output_dir: /tmp/skillgym-grpo
