@@ -25,8 +25,12 @@ count, model, sequence length, batch size, seed, repeats. Then one line per meas
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python3 -m skillgym.desk.score
 ```
+
+Run from the repository root with one model served at `http://localhost:8000/v1`. Use `--base-url URL --model ID` to select another keyless endpoint. The command scores both twins on shelf and blanked dev episodes. Strict and outcome-only include owner lookups. Both-twins and blanked scores count only cases that require a procedure. The two macro scores weight families equally.
+
+Use `--fresh-seed` to draw a starting seed or `--fresh-seed 6102` to repeat one. Model responses depend on the serving backend. Run `python3 -m skillgym.desk.score --self-test` to exercise the checker locally. Regenerate the [desk data card](desk-data-card.json) with `python3 -m skillgym.desk.card`.
 
 <!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
 

@@ -10,7 +10,7 @@ from statistics import mean, quantiles
 from skillgym import desk
 
 
-def read_slice(run, case, pairs):
+def read_slice(run, case, pairs, families=desk.FAMILIES):
     indexed = {}
     for line in (run / case / "episodes.jsonl").open():
         row = json.loads(line)
@@ -20,17 +20,15 @@ def read_slice(run, case, pairs):
         if key in indexed:
             raise ValueError(f"Duplicate {key}")
         indexed[key] = row
-    expected = {(s, f, t) for s in range(5100, 5100 + pairs) for f in desk.FAMILIES for t in (False, True)}
+    expected = {(s, f, t) for s in range(5100, 5100 + pairs) for f in families for t in (False, True)}
     if indexed.keys() != expected:
         raise ValueError(f"Incomplete or unexpected {case} inventory")
     return indexed
 
 
-def summarize(run):
-    shelf = read_slice(run, "shelf", 12)
-    blank = read_slice(run, "blanked", 5)
+def family_scores(shelf, blank, families):
     table = {}
-    for family in desk.FAMILIES:
+    for family in families:
         rows = [row for (_, f, _), row in shelf.items() if f == family]
         app = [row for (_, f, _), row in blank.items() if f == family and row["rule_shapes"] != ["lookup"]]
         pairs = [s for s, f, t in shelf if f == family and not t and shelf[s, f, t]["rule_shapes"] != ["lookup"]]
@@ -46,6 +44,17 @@ def summarize(run):
                 Counter(k for r in rows for k, v in r["verdict"].items() if not v and k != "passed")
             ),
         }
+    return table
+
+
+# Historical paired reports used the original eight-family inventory.
+HISTORICAL = (*desk.TRAIN_FAMILIES, "agreement-review", "variance-brief")
+
+
+def summarize(run):
+    table = family_scores(
+        read_slice(run, "shelf", 12, HISTORICAL), read_slice(run, "blanked", 5, HISTORICAL), HISTORICAL
+    )
     mix = [json.loads(line) for line in (run / "mix/episodes.jsonl").open()]
     if (
         len(mix) != 112
@@ -56,12 +65,12 @@ def summarize(run):
     return dict(
         families=table,
         v4=sum(r["verdict"]["passed"] for r in mix),
-        **{group: mean(table[f]["strict"] / 24 for f in families) for group, families in groups().items()},
+        **{group: mean(table[f]["strict"] / 24 for f in families) for group, families in groups(HISTORICAL).items()},
     )
 
 
-def groups():
-    return {"train": desk.TRAIN_FAMILIES, "held_out": tuple(f for f in desk.FAMILIES if f not in desk.TRAIN_FAMILIES)}
+def groups(families=desk.FAMILIES):
+    return {"train": desk.TRAIN_FAMILIES, "held_out": tuple(f for f in families if f not in desk.TRAIN_FAMILIES)}
 
 
 def bootstrap(diffs):
@@ -72,9 +81,9 @@ def bootstrap(diffs):
 
 
 def compare(run, base):
-    first, second = (read_slice(path, "shelf", 12) for path in (base, run))
+    first, second = (read_slice(path, "shelf", 12, HISTORICAL) for path in (base, run))
     result = {}
-    for group, families in {**groups(), **{f: (f,) for f in desk.FAMILIES}}.items():
+    for group, families in {**groups(HISTORICAL), **{f: (f,) for f in HISTORICAL}}.items():
         diffs = [
             100
             * mean(

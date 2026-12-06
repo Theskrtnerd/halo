@@ -61,5 +61,26 @@
     "revision": "93a4bd1e3f",
     "licence": "Apache-2.0",
     "local_changes": "Original variance-brief guide, fictional records, thresholds and receiving desk rota."
+  },
+  {
+    "family": "stock-replenishment",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/small-business/skills/restock/SKILL.md",
+    "revision": "93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6",
+    "licence": "Apache-2.0",
+    "local_changes": "Original local guide inspired by the upstream procedure. Fictional signed stock count, lots, shortfall thresholds, review rota and workpaper contract."
+  },
+  {
+    "family": "vendor-renewal",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/legal/skills/vendor-check/SKILL.md",
+    "revision": "93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6",
+    "licence": "Apache-2.0",
+    "local_changes": "Original local guide inspired by the upstream procedure. Fictional executed agreement register, lots, remaining term thresholds, review rota and workpaper contract."
+  },
+  {
+    "family": "extract-validation",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/data/skills/validate-data/SKILL.md",
+    "revision": "93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6",
+    "licence": "Apache-2.0",
+    "local_changes": "Original local guide inspired by the upstream procedure. Fictional signed control totals, lots, discrepancy thresholds, review rota and workpaper contract."
   }
 ]
