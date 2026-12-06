@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from skillgym import __version__, desk
+from skillgym.desk.abstention import AbstentionItem
 from skillgym.specs import generate
 
 
@@ -84,7 +85,9 @@ def combine_decision_labels(decisions):
 
 def replay(row):
     match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
-    if row.get("suite") == "desk":
+    if row.get("suite") == "desk" and row["family"] == "no-skill":
+        item = AbstentionItem(row["seed"], "train")
+    elif row.get("suite") == "desk":
         item = desk.generate(row["seed"], "train", row["family"], row["flipped"])
     elif not match or not row["item_id"].startswith("v4-"):
         raise ReplayError("item_mismatch")

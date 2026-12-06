@@ -126,7 +126,11 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
         seed=7300,
     )
     if recipe:
-        dataset = STORE / "diagnosis" / (recipe if recipe in ("mixed", "full", "desk", "desk_v42") else "turns")
+        dataset = (
+            STORE
+            / "diagnosis"
+            / (recipe if recipe in ("mixed", "full", "desk", "desk_v42", "desk_abstention") else "turns")
+        )
         config.update(
             dataset=str(dataset),
             reset_sinks=False,
@@ -134,7 +138,7 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
             seed=seed,
             max_length=json.loads((dataset / "metadata.json").read_text())["max_length"],
         )
-        if recipe in ("wide", "desk", "desk_v42"):
+        if recipe in ("wide", "desk", "desk_v42", "desk_abstention"):
             config.update(
                 lora_r=32,
                 lora_alpha=64,
@@ -151,7 +155,7 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
     subprocess.run(
         ["torchrun", "--standalone", "--nproc_per_node=1", "scripts/training/sft.py", str(path)],
         check=True,
-        timeout=5250 if recipe in ("desk", "desk_v42") else 3150 if recipe == "full" else 1500,
+        timeout=5250 if recipe in ("desk", "desk_v42", "desk_abstention") else 3150 if recipe == "full" else 1500,
     )
     volume.commit()
 
@@ -187,7 +191,11 @@ def prepare_turns(stage: str):
     else:
         from examples.sft.skillgym.turn_rows import bake  # noqa: PLC0415 (Halo image only)
 
-        sources = {"desk": ("teacher-desk",), "desk_v42": ("teacher-desk", "teacher")}.get(stage, ("teacher",))
+        sources = {
+            "desk": ("teacher-desk",),
+            "desk_abstention": ("teacher-desk", "teacher", "teacher-abstention"),
+            "desk_v42": ("teacher-desk", "teacher"),
+        }.get(stage, ("teacher",))
         bake(STORE, STORE / "diagnosis" / stage, all_turns=stage == "full", sources=sources)
     volume.commit()
 
@@ -195,11 +203,11 @@ def prepare_turns(stage: str):
 @app.local_entrypoint()
 def main(stage: str, teacher_dir: str = "", recipe: str = "", seed: int = 7300):
     if teacher_dir:
-        if stage not in ("prepare", "desk"):
+        if stage not in ("prepare", "desk", "desk_abstention"):
             raise ValueError("--teacher-dir belongs to the prepare stage")
         source = Path(teacher_dir).expanduser()
         manifest = json.loads((source / "manifest.json").read_text())
-        folder = "/teacher-desk/" if stage == "desk" else "/teacher/"
+        folder = {"desk": "/teacher-desk/", "desk_abstention": "/teacher-abstention/"}.get(stage, "/teacher/")
         with volume.batch_upload(force=True) as upload:
             for filename, checksum in manifest["shards"].items():
                 if Path(filename).name != filename or not filename.startswith("train-"):
@@ -210,7 +218,7 @@ def main(stage: str, teacher_dir: str = "", recipe: str = "", seed: int = 7300):
             upload.put_file(source / "manifest.json", folder + "manifest.json")
     if stage == "prepare":
         prepare.remote()
-    elif stage in ("turns", "mixed", "full", "desk", "desk_v42"):
+    elif stage in ("turns", "mixed", "full", "desk", "desk_v42", "desk_abstention"):
         prepare_turns.remote(stage)
     elif stage == "merge":
         merge.remote(recipe, seed)
