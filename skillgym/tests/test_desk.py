@@ -7,6 +7,7 @@ import pytest
 from skillgym.desk import FAMILIES, TRAIN_FAMILIES, generate
 from skillgym.desk.episode import HANDOVER, matches_observation
 from skillgym.desk.policies import solve
+from skillgym.desk.workpapers import WORKPAPERS
 
 
 @pytest.mark.parametrize(
@@ -278,3 +279,25 @@ def test_check_handover_requires_the_receiving_desk():
     env.call("write_file", {"path": HANDOVER, "content": note, "revision": revision})
     result = env.call("run_script", {"name": "check-handover", "path": HANDOVER})
     assert result == {"error": "missing_handover_field: receiving desk"}
+
+
+@pytest.mark.parametrize("family", WORKPAPERS)
+@pytest.mark.parametrize("mutant", ["omit_workpaper", "review_first", "wrong_lot", "wrong_result", "wrong_day"])
+def test_workpaper_is_part_of_filing(family, mutant):
+    item = generate(0, "dev", family)
+    oracle = item.episode()
+    final = solve(oracle)
+    env = item.episode()
+    events = oracle.events.copy()
+    if mutant == "review_first":
+        events[-2:] = reversed(events[-2:])
+    for event in events:
+        name, args = event["name"], event["arguments"]
+        if name == "write_file":
+            if mutant == "omit_workpaper":
+                continue
+            field = {"wrong_lot": "Lot", "wrong_result": "Result", "wrong_day": "Check back"}.get(mutant)
+            if field:
+                args = args | {"content": args["content"].replace(field + ": ", field + ": 0")}
+        env.call(name, args)
+    assert not env.grade(env.events, final)["passed"]

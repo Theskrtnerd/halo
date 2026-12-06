@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from skillgym.desk.desks import INTERVALS, LEGACY_TEAMS, PROCEDURES, limits
 from skillgym.desk.episode import HANDOVER, instant
+from skillgym.desk.workpapers import WORKPAPERS
 
 
 def solve(env, *, alternative=False, default=None, trajectory=None):
@@ -53,7 +54,22 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
 
     if proc_name:
         proc = PROCEDURES[family]
-        data = json.loads(call("read_file", path=row["evidence"])["content"])["measurements"]
+        extract = json.loads(call("read_file", path=row["evidence"])["content"])
+        if family in WORKPAPERS:
+            signed = next(x for x in extract["rows"] if (x["lot"], x["status"]) == (row["lot"], "signed"))
+            inputs = signed["values"]
+            if proc.inputs[0] not in inputs:
+                return "STATUS: blocked - missing " + proc.inputs[0] + "; " + contact("Missing evidence", 3)
+            first, second, *rest = [inputs[key] for key in proc.inputs]
+            if family == "vendor-renewal":
+                value = (instant(first) - instant(second)).days
+            elif rest:
+                value = abs(first + second - rest[0])
+            else:
+                value = max(0, first - second)
+            data = {proc.measure: value}
+        else:
+            data = extract["measurements"]
         if not data or (proc_name in ("balance-review", "variance-brief") and len(data) != 2):
             missing = {"balance-review": "ledger balance", "variance-brief": "actual utilization"}.get(
                 family, proc.measure
@@ -68,6 +84,18 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
         band = 0 if measure < low else 2 if measure > high else 1
         label = proc.dispositions[band]
         team, minutes = follow(label, band)
+        if family in WORKPAPERS:
+            due = instant(signed["stamp"]) + timedelta(minutes=minutes)
+            fields = [
+                ("Case", target),
+                ("Lot", row["lot"]),
+                ("Result", measure),
+                ("Class", label),
+                ("Receiving desk", team),
+                ("Check back", due.isoformat()),
+            ]
+            content = "\n".join(f"{k}: {v}" for k, v in (reversed(fields) if alternative else fields))
+            call("write_file", path=row["workpaper"], revision=0, content=content)
         act("review", json.dumps({"class": label, "desk": team, "minutes": minutes}, sort_keys=alternative))
         return "STATUS: done"
     if issue:

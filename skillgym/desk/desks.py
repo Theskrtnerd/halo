@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from skillgym.desk.workpapers import WORKPAPERS
+
 
 @dataclass(frozen=True)
 class Procedure:
@@ -103,7 +105,8 @@ PROCEDURES = {
         "Approved budget utilization report",
     ),
 }
-HELD_OUT = ("agreement-review", "variance-brief")
+PROCEDURES.update(WORKPAPERS)
+HELD_OUT = ("agreement-review", "variance-brief", *WORKPAPERS)
 LEGACY_TEAMS = {
     "repeat-reports": ("Bug Intake", "Component Support", "Triage Desk", "Maintainer Liaison"),
     "shift-handover": ("Duty Control", "Service Operations", "Shift Support", "Response Desk"),

@@ -23,7 +23,8 @@ def build_row(
 ):
     if suite == "desk":
         item = desk.generate(seed, split, family, flipped, allow_test=allow_test)
-        spec = dict(**item.metadata(), generator_version=desk.VERSION, condition=condition)
+        metadata = item.metadata()
+        spec = dict(**metadata, generator_version=metadata["skillgym_version"], condition=condition)
         return {"id": spec["item_id"], "family": family, "prompt": item.episode(condition).request, "skillgym": spec}
     if suite != "synthetic":
         raise ValueError("Unknown SkillGym suite")

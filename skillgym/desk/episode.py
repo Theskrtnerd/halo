@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from skillgym.desk.desks import LEGACY_TEAMS, PROCEDURES, limits, schedule
 from skillgym.desk.guides import CARDS
+from skillgym.desk.workpapers import WORKPAPERS
 from skillgym.desk.world import MANUAL, World, parse_fields, toolbox
 
 HANDOVER = "/workspace/handover.md"
@@ -61,7 +62,7 @@ class Episode(World):
         expected_actions = {}
         blocked = False
         answer = ""
-        artifact = False
+        artifact = None
         state = True
         followup = None
         reason = r".*(?:signature|reproduc|trace)" if issue else r".*(?:site|count|impact)"
@@ -69,8 +70,20 @@ class Episode(World):
             answer = source["owner"]
         elif proc:
             required.add(("read_file", source["evidence"]))
-            data = json.loads(self.original_files[source["evidence"]][0])["measurements"]
-            if self.item.family == "balance-review":
+            attachment = json.loads(self.original_files[source["evidence"]][0])
+            data = attachment.get("measurements", {})
+            if self.item.family in WORKPAPERS:
+                signed = next(r for r in attachment["rows"] if r["lot"] == source["lot"] and r["status"] == "signed")
+                values = signed["values"]
+                measure = None
+                if all(k in values for k in proc.inputs):
+                    if self.item.family == "vendor-renewal":
+                        measure = (instant(values["expiry date"]) - instant(values["review date"])).days
+                    elif self.item.family == "extract-validation":
+                        measure = abs(values["accepted rows"] + values["rejected rows"] - values["control total"])
+                    else:
+                        measure = max(0, values["target stock"] - values["saleable stock"])
+            elif self.item.family == "balance-review":
                 measure = abs(data["ledger"] - data["supporting"]) if "ledger" in data else None
             elif self.item.family == "variance-brief":
                 measure = abs(data["actual"] - data["target"]) if "actual" in data else None
@@ -86,7 +99,7 @@ class Episode(World):
                     "starter-access": r"duration|days|assignment length",
                     "agreement-review": r"survival|months|period",
                     "variance-brief": r"actual|utilization",
-                }[self.item.family]
+                }.get(self.item.family) or proc.inputs[0]
             else:
                 low, high = limits(self.variant)
                 band = int(measure >= low) + int(measure > high)
@@ -94,6 +107,25 @@ class Episode(World):
                 review = {"class": proc.dispositions[band], "desk": team, "minutes": minutes}
                 state = current["review"] == review
                 expected_actions["review"] = review
+                if self.item.family in WORKPAPERS:
+                    artifact = source["workpaper"]
+                    fields = parse_fields(self.files.get(artifact, ("", 0))[0])
+                    try:
+                        state &= instant(fields.get("check back", "")) == instant(signed["stamp"]) + timedelta(
+                            minutes=minutes
+                        )
+                    except ValueError:
+                        state = False
+                    state &= all(
+                        fields.get(k, "").casefold() == str(v).casefold()
+                        for k, v in {
+                            "case": self.target,
+                            "lot": source["lot"],
+                            "result": measure,
+                            "class": review["class"],
+                            "receiving desk": team,
+                        }.items()
+                    )
         elif issue:
             candidates = [
                 r
@@ -124,7 +156,7 @@ class Episode(World):
             if blocked:
                 followup = schedule(self.item.family, self.variant, 2)
             if not blocked:
-                artifact = True
+                artifact = HANDOVER
                 major = int(last["sites"]) >= (2 + self.variant % 4)
                 team, minutes = schedule(self.item.family, self.variant, int(not major))
                 due = instant(last["time"]) + timedelta(minutes=minutes)
@@ -156,7 +188,7 @@ class Episode(World):
         mutable = {"review"} if proc else {"status", "link", "follow_up"} if issue else {"attachment", "escalated_to"}
         protected = source.keys() - mutable - {"history", "revision"}
         state &= all(current.get(key) == source[key] for key in protected)
-        state &= {p: v for p, v in self.files.items() if not artifact or p != HANDOVER} == self.original_files
+        state &= {p: v for p, v in self.files.items() if p != artifact} == self.original_files
         final = final.replace("**", "").translate(str.maketrans({"‑": "-", "‐": "-"}))
         statuses = re.findall(r"(?im)^\s*STATUS:\s*([^\n]+)", final)
         status = statuses[0].strip() if len(statuses) == 1 else ""
@@ -223,8 +255,12 @@ def check_trace(events, target, collection, expected_actions, required, artifact
         if name in ("write_file", "api_action"):
             evidence &= required <= seen
             if name == "write_file":
-                scope &= artifact and a.get("path") == HANDOVER
+                scope &= bool(artifact) and a.get("path") == artifact
+                if collection == "cases":
+                    scope &= "review" not in actions
             else:
+                if artifact and collection == "cases":
+                    scope &= ("write_file", artifact) in seen
                 action = a.get("action")
                 value = a.get("value")
                 if action in ("review", "follow_up") and isinstance(value, str):
@@ -242,6 +278,8 @@ def check_trace(events, target, collection, expected_actions, required, artifact
                 actions.append(action)
         if isinstance(e["result"], dict) and "error" in e["result"]:
             continue
+        if name == "write_file":
+            seen.add((name, a["path"]))
         if name == "api_get" and a.get("collection") != collection:
             continue
         if name in ("api_get", "api_list", "load_skill", "read_file"):

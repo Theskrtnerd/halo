@@ -1,0 +1,216 @@
+{
+  "name": "SkillGym desk for the White Circle Halo Competition",
+  "suite_version": "5.2.0",
+  "families": [
+    {
+      "name": "repeat-reports",
+      "splits": [
+        "train",
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "repeat-reports",
+          "url": "https://github.com/python/devguide/blob/989a3eaf7453607f22362291dcae4695632c4727/triage/triaging.rst",
+          "revision": "989a3eaf7453607f22362291dcae4695632c4727",
+          "licence": "CC0-1.0",
+          "local_changes": "Local signature match, oldest open issue, alternate disposition and fictional tracker."
+        }
+      ]
+    },
+    {
+      "name": "shift-handover",
+      "splits": [
+        "train",
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "shift-handover",
+          "url": "https://github.com/alphagov/gds-way/blob/7bc40fbfc06a8b07a6fccc2d83a4dc29885b9ac2/source/standards/incident-management.html.md.erb",
+          "revision": "7bc40fbfc06a8b07a6fccc2d83a4dc29885b9ac2",
+          "licence": "Open Government Licence v3.0, Crown copyright",
+          "local_changes": "Local site thresholds, UTC deadlines and attachment receipt."
+        },
+        {
+          "family": "shift-handover",
+          "url": "https://github.com/PagerDuty/incident-response-docs/blob/464fc9d3e47e19e9d8da17cec1a41dc09624e95a/docs/training/scribe.md",
+          "revision": "464fc9d3e47e19e9d8da17cec1a41dc09624e95a",
+          "licence": "Apache-2.0",
+          "local_changes": "Original shift note, fictional event log and duty lead escalation."
+        }
+      ]
+    },
+    {
+      "name": "balance-review",
+      "splits": [
+        "train",
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "balance-review",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/finance/skills/reconciliation/SKILL.md",
+          "revision": "93a4bd1e3f",
+          "licence": "Apache-2.0",
+          "local_changes": "Original balance-review guide, fictional records, thresholds and receiving desk rota."
+        }
+      ]
+    },
+    {
+      "name": "lead-routing",
+      "splits": [
+        "train",
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "lead-routing",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/sales/skills/route-lead/SKILL.md",
+          "revision": "93a4bd1e3f",
+          "licence": "Apache-2.0",
+          "local_changes": "Original lead-routing guide, fictional records, thresholds and receiving desk rota."
+        }
+      ]
+    },
+    {
+      "name": "support-escalation",
+      "splits": [
+        "train",
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "support-escalation",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/customer-support/skills/customer-escalation/SKILL.md",
+          "revision": "93a4bd1e3f",
+          "licence": "Apache-2.0",
+          "local_changes": "Original support-escalation guide, fictional records, thresholds and receiving desk rota."
+        }
+      ]
+    },
+    {
+      "name": "starter-access",
+      "splits": [
+        "train",
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "starter-access",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/human-resources/skills/onboarding/SKILL.md",
+          "revision": "93a4bd1e3f",
+          "licence": "Apache-2.0",
+          "local_changes": "Original starter-access guide, fictional records, thresholds and receiving desk rota."
+        }
+      ]
+    },
+    {
+      "name": "agreement-review",
+      "splits": [
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "agreement-review",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/legal/skills/triage-nda/SKILL.md",
+          "revision": "93a4bd1e3f",
+          "licence": "Apache-2.0",
+          "local_changes": "Original agreement-review guide, fictional records, thresholds and receiving desk rota."
+        }
+      ]
+    },
+    {
+      "name": "variance-brief",
+      "splits": [
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "variance-brief",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/finance/skills/variance-analysis/SKILL.md",
+          "revision": "93a4bd1e3f",
+          "licence": "Apache-2.0",
+          "local_changes": "Original variance-brief guide, fictional records, thresholds and receiving desk rota."
+        }
+      ]
+    },
+    {
+      "name": "stock-replenishment",
+      "splits": [
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "stock-replenishment",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/small-business/skills/restock/SKILL.md",
+          "revision": "93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6",
+          "licence": "Apache-2.0",
+          "local_changes": "Original local guide inspired by the upstream procedure. Fictional signed stock count, lots, shortfall thresholds, review rota and workpaper contract."
+        }
+      ]
+    },
+    {
+      "name": "vendor-renewal",
+      "splits": [
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "vendor-renewal",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/legal/skills/vendor-check/SKILL.md",
+          "revision": "93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6",
+          "licence": "Apache-2.0",
+          "local_changes": "Original local guide inspired by the upstream procedure. Fictional executed agreement register, lots, remaining term thresholds, review rota and workpaper contract."
+        }
+      ]
+    },
+    {
+      "name": "extract-validation",
+      "splits": [
+        "dev",
+        "test"
+      ],
+      "sources": [
+        {
+          "family": "extract-validation",
+          "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/data/skills/validate-data/SKILL.md",
+          "revision": "93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6",
+          "licence": "Apache-2.0",
+          "local_changes": "Original local guide inspired by the upstream procedure. Fictional signed control totals, lots, discrepancy thresholds, review rota and workpaper contract."
+        }
+      ]
+    }
+  ],
+  "procedure_text": "Original local operating guides adapt workflow concepts from the pinned sources. The exercises do not reproduce upstream SKILL.md files.",
+  "fixtures": "The requests, records, thresholds, routing tables, timestamps and tool responses are generated. Each twin changes the reference policy while preserving the request and starting business records.",
+  "collection": "The generator produces prompts and a deterministic checker. Teachers supply training conversations on training families. Export replays trajectories against the checker.",
+  "desk_teacher_models": [
+    "zai-org/GLM-5.4",
+    "z-ai/glm-5.3",
+    "deepseek/deepseek-v4-pro-0813"
+  ],
+  "released_row_counts": {
+    "train": null,
+    "dev": null,
+    "test": null
+  },
+  "split_design": "The generator namespaces world seeds and policy profiles by split. Training shelves exclude all dev/test-only procedures. Test generation requires explicit opt-in.",
+  "limitations": [
+    "Synthetic bounded records and nine tools approximate office work. The scores measure these local procedures.",
+    "Several families share routing rules and a case-review API. Family transfer can reuse those mechanics.",
+    "Twins share a fixture. Report paired outcomes and treat seeds as the sampling units.",
+    "Blanked removes guide and reference text. Owner lookups do not need a guide and are excluded from the blanked diagnostic.",
+    "Fresh dev seeds change the fixtures within the same hand-authored families. They do not introduce new procedures."
+  ]
+}

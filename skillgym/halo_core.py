@@ -41,11 +41,10 @@ def diagnostic_names(suite="synthetic"):
 
 def reset_episode(spec, *, allow_test=False):
     if spec.get("suite") == "desk":
-        if spec["generator_version"] != desk.VERSION:
+        item = desk.generate(spec["seed"], spec["split"], spec["family"], spec["flipped"], allow_test=allow_test)
+        if spec["generator_version"] != item.metadata()["skillgym_version"]:
             raise ValueError("Incompatible desk generator version")
-        return desk.generate(
-            spec["seed"], spec["split"], spec["family"], spec["flipped"], allow_test=allow_test
-        ).episode(spec["condition"])
+        return item.episode(spec["condition"])
     if spec["generator_version"] != __version__:
         raise ValueError(
             f"SkillGym generator version {spec['generator_version']} differs from installed {__version__}"

@@ -61,3 +61,35 @@ Sales operations also handles corrections to company profiles. A correction may 
 A manager preparing a shift roster sometimes needs only the recorded owner's name. Take that name from the case and return it directly. The roster identifies whom the manager can reach today. It does not decide which coverage team should receive a prospective customer, and it leaves the review open for the person assigned to do the routing.
 
 When the manager does ask for routing, file the decision on the original case. Confirm that the tracker accepted the review against its current revision. No outbound message is needed. The next person can read the class, desk and check-back interval from the case without looking through chat history. If the evidence is incomplete, finish with the short blocked reply described above and leave the disposition available for the reviewer who receives the completed profile."""
+
+STOCK_MANUAL = """## Counting stock before the buying meeting
+
+The warehouse count comes from a physical walk of the racks. One worker calls the quantities and another records them. The shift lead then releases a signed row to purchasing. Counts move through the extract at different times. A draft beside a signed count often means somebody has already started preparing the next walk. Neither the position of that row in the extract nor the size of the number gives it precedence over the signed count. The lot on the case identifies the walk the buyer commissioned. Treat its letters as part of the identifier.
+
+## What purchasing needs
+
+The buying meeting combines several requests into one order. Its members need to be able to reconstruct the decision after the stock position changes. The workpaper records the lot that was actually reviewed, the result of the calculation, and the desk responsible for the next check. The tracker review lets the meeting chair sort decisions without opening every workpaper. The two records serve different readers. A message in the case owner's inbox would leave the chair without the information used to compile the agenda.
+
+## Goods received between counts
+
+A delivery can reach the loading bay after the count closes. Receiving staff compare the packing slip against the purchase order and enter a receipt after they inspect the shipment. They may set damaged units aside and request a credit. That work belongs to the receiving shift. A note that a truck is expected does not increase the saleable stock in a signed count. If the buyer wants a decision based on an incoming delivery, the warehouse must first issue a new count that includes the accepted units. Do not change either count while preparing the buying meeting.
+
+## Allocations and transfers
+
+Stock reserved for another site may still appear on the shelf when the team walks the racks. The saleable figure already reflects the reservations known when the count was signed. Applying those reservations again would inflate the request. A transfer recommendation gives the buying team an opportunity to cover the shortfall from another site. It does not authorize a warehouse worker to move units or to cancel an allocation. Only the allocation desk can release reserved units after it has checked the original order with the customer.
+
+## Counting units and packs
+
+A buyer may negotiate cartons, pallets or mixed cases with a supplier. The count expresses both figures in individual saleable units. Keep the result in those units when writing the workpaper. The buyer converts to the supplier's pack size after combining decisions from all sites. Rounding up to a carton here would turn a recommendation for one site into a commitment on behalf of several. Where stock already covers the target, the shortfall is zero. A negative order would represent a return, which needs a different approval.
+
+## Returns to a supplier
+
+The returns desk checks the purchase invoice, obtains the supplier's return authorization and reserves space for goods awaiting collection. The driver signs for the sealed cartons when they leave the warehouse. Until then the cartons remain on the premises but are excluded from saleable stock. A replenishment decision has no authority to issue a return or to change a credit balance. If the shift roster merely needs the name of the person responsible for a case, the owner field supplies that information directly.
+
+## Preparing a meeting after midnight
+
+A receiving desk can be on duty on the next calendar day while the buyer still has the previous day's shift sheet open. Work from the UTC timestamp printed on the signed count. The rota interval is elapsed time and runs through midnight, weekends and holidays. The time at which a worker happens to read the attachment does not affect the meeting record. Keep the date with the time so the incoming shift can distinguish two entries with the same clock reading.
+
+## Missing evidence
+
+A blank field in the signed count is a request for another count from the owner. The draft may be complete because a different worker inspected a different shelf. Substituting its figure would hide the missing evidence from the person who must resolve it. Use the missing evidence contact in the current rota so the owner knows which desk will follow up and when. Keep the existing tracker revision and leave the workspace as you found it until a signed count with all the required figures is available."""

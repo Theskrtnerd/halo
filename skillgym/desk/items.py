@@ -19,10 +19,11 @@ from skillgym.desk.guides import (
     ISSUE_NOTE,
 )
 from skillgym.desk.handbook import BALANCES, LEADS
+from skillgym.desk.workpapers import WORKPAPERS, workpaper_extract, workpaper_guide
 
 FAMILIES = ("repeat-reports", "shift-handover", *PROCEDURES)
 TRAIN_FAMILIES = tuple(f for f in FAMILIES if f not in HELD_OUT)
-VERSION = "5.1.0"
+VERSION = "5.2.0"
 CELLS = {
     **dict.fromkeys(PROCEDURES, ("routine", "boundary", "missing", "middle", "high", "lookup")),
     "repeat-reports": ("repeat", "multiple", "missing", "no-match", "existing", "lookup"),
@@ -88,7 +89,7 @@ class Item:
             "domain": "service-desk",
             "workflow": self.family,
             "rule_shapes": [self.cell],
-            "skillgym_version": VERSION,
+            "skillgym_version": VERSION if self.family in WORKPAPERS else "5.1.0",
         }
 
     def episode(self, condition="shelf"):
@@ -165,10 +166,12 @@ def build_fixture(item):
         }
     }
     if item.family == "shift-handover" and item.cell == "missing":
-        incidents[incident]["log_note"] = "Telemetry dropped the site count on the latest observation. The field is blank."
+        incidents[incident]["log_note"] = (
+            "Telemetry dropped the site count on the latest observation. The field is blank."
+        )
     sites = {"below": "1", "above": "5", "missing": ""}.get(item.cell, "3")
     hour = "23:50" if item.cell == "midnight" else f"{rng.randrange(8, 18):02}:45"
-    catalog = list(CARDS)
+    catalog = [name for name in CARDS if name not in WORKPAPERS]
     rng.shuffle(catalog)
     symptom = rng.choice(
         (
@@ -215,7 +218,7 @@ def build_fixture(item):
             )
         elif name in PROCEDURES:
             proc = PROCEDURES[name]
-            body = case_guide(proc, ref, item.seed // 6 % 3)
+            body = workpaper_guide(name, ref) if name in WORKPAPERS else case_guide(proc, ref, item.seed // 6 % 3)
             if name in ("balance-review", "lead-routing"):
                 body += "\n\n" + (BALANCES if name == "balance-review" else LEADS)
             low, high = limits(v)
@@ -241,21 +244,24 @@ def build_fixture(item):
             "middle": rng.randrange(11, 19),
             "high": rng.randrange(30, 46),
         }.get(item.cell, 0)
-        data = {proc.measure: amount}
-        if item.family in ("balance-review", "variance-brief"):
-            val = rng.randrange(48, 96)
-            left, right = ("ledger", "supporting") if item.family == "balance-review" else ("actual", "target")
-            data = {left: val, right: val - amount}
-        if item.cell == "missing":
-            data.pop(next(iter(data)))
-        attachment = {
-            "case": target,
-            "source": proc.evidence,
-            "as_of": observed_date,
-            "unit": proc.units,
-            "measurements": data,
-            "verification": "Awaiting evidence from the owner" if item.cell == "missing" else "Verified",
-        }
+        if item.family in WORKPAPERS:
+            lot, attachment = workpaper_extract(item, amount, observed_date, rng)
+        else:
+            data = {proc.measure: amount}
+            if item.family in ("balance-review", "variance-brief"):
+                val = rng.randrange(48, 96)
+                left, right = ("ledger", "supporting") if item.family == "balance-review" else ("actual", "target")
+                data = {left: val, right: val - amount}
+            if item.cell == "missing":
+                data.pop(next(iter(data)))
+            attachment = {
+                "case": target,
+                "source": proc.evidence,
+                "as_of": observed_date,
+                "unit": proc.units,
+                "measurements": data,
+                "verification": "Awaiting evidence from the owner" if item.cell == "missing" else "Verified",
+            }
         files[evidence] = (json.dumps(attachment), 1)
         for key in (target, f"{proc.prefix}-{case_number + 1}"):
             records["cases"][key] = {
@@ -266,6 +272,8 @@ def build_fixture(item):
                 "revision": 1,
                 "history": [],
             }
+        if item.family in WORKPAPERS:
+            records["cases"][target].update(lot=lot, workpaper=f"/workspace/{target}.md")
         request = proc.request.format(id=target)
     else:
         idx = FAMILIES.index(item.family)

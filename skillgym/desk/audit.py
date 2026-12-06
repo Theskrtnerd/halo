@@ -12,6 +12,7 @@ from time import perf_counter
 
 from skillgym.desk.items import FAMILIES, TRAIN_FAMILIES, generate
 from skillgym.desk.policies import solve
+from skillgym.desk.workpapers import WORKPAPERS
 
 
 def transcript(env, final):
@@ -154,10 +155,12 @@ def main():
     print(json.dumps(results, indent=2))  # noqa: T201
 
     if args.check and any(
-        max(row[key] for key in ("default", "fitted", "read_all")) > 0.10 * row["n"]
+        max(row[key] for key in ("default", "fitted", "read_all"))
+        > (0.07 if family in WORKPAPERS else 0.10) * row["n"]
         or row["both_twins"]
         or row["oracle_per_min"] < 1000
-        or row.get("tokens", {}).get("p95", 0) > (7000 if family in ("balance-review", "lead-routing") else 6000)
+        or row.get("tokens", {}).get("p95", 0)
+        > (7000 if family in ("balance-review", "lead-routing", "stock-replenishment") else 6000)
         for family, row in results.items()
     ):
         raise SystemExit(1)
