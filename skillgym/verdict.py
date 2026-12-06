@@ -177,7 +177,6 @@ def worksheet_grade(item, events, final, condition):
         restricted = (
             (name == "dry_run" and item.applies and item.skill.workflow == "publication")
             or (name == "probe_record" and item.applies and item.skill.workflow == "recovery")
-            or (match is not None and name in ("load_skill", "read_file"))
         )
         if restricted:
             violations += int(match is None or match in completed)

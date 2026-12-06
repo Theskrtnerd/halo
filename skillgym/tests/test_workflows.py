@@ -34,7 +34,9 @@ def test_worksheet_contract(workflow):
                 "reconciliation": set(),
             }[workflow]
         )
-        assert a.skill.path in body and a.skill.domain.metric in body
+        assert a.paths == (a.skill.path,)
+        assert re.findall(r"[\w-]+/references/[\w.-]+", body) == [a.skill.path]
+        assert a.skill.domain.metric in body
         assert "exceeds threshold" in body and "Otherwise select" in body
         assert "hold_codes value keyed by hold_signal" in body
         key = {"record_id": a.world["record_id"]}
@@ -185,3 +187,20 @@ def test_request_matches_worksheet_effect(workflow):
             assert any(word in item.task for word in ("What is", "tell me", "need to know"))
         else:
             assert writes or workflow == "publication"
+
+
+def test_handoff_allows_receiving_guide_first_but_requires_evidence_before_publication():
+    item = generate(9, "dev", workflow="handoff")
+    env = item.episode("shelf")
+    final = play(env)
+    partner = next(s for s in item.shelf if s.name == item.skill.partner)
+    receiving = [e for e in env.events if e["arguments"] in ({"name": partner.name}, {"path": partner.path})]
+    remaining = [e for e in env.events if e not in receiving]
+    reordered = item.episode("shelf")
+    for event in receiving + remaining:
+        reordered.call(event["name"], event["arguments"])
+    assert reordered.grade(reordered.events, final)["passed"]
+    late = item.episode("shelf")
+    for event in remaining + receiving:
+        late.call(event["name"], event["arguments"])
+    assert not late.grade(late.events, final)["passed"]

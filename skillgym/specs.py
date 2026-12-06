@@ -54,7 +54,6 @@ class Skill:
     workflow: str = "routing"
     side: int = 0
     partner: str = ""
-    editions: tuple[str, ...] = ()
 
     @property
     def intent(self):
@@ -156,11 +155,7 @@ class Item:
     @property
     def paths(self):
         if self.skill.workflow != "routing":
-            s = self.skill
-            if not s.editions or not self.world["available"]:
-                return (s.path,)
-            alternate = (self.world[s.domain.metric] > self.references[s.path]["threshold"]) ^ bool(s.side % 2)
-            return s.path, f"{s.name}/references/{s.editions[alternate]}"
+            return (self.skill.path,)
         ref = self.references[self.skill.path]
         return (self.skill.path, ref["active_bulletin"]) if "nested" in self.skill.shapes else (self.skill.path,)
 
@@ -278,10 +273,6 @@ def generate(
     if workflow == "handoff":
         near = replace(near, workflow="completion")
         skill = replace(skill, partner=near.name)
-    if workflow != "routing":
-        editions = [f"circular-{n}.json" for n in rng.sample(range(100000, 999999), 3)]
-        skill = replace(skill, circular=editions[0], editions=tuple(editions[1:]))
-        near = replace(near, circular=f"circular-{rng.randrange(100000, 999999)}.json")
     shelf = [skill, near] if family != "no_match" else [near]
     shelf += rng.sample(pool, shelf_size - len(shelf))
     rng.shuffle(shelf)
@@ -301,12 +292,6 @@ def generate(
         bulletin = f"{directory}/bulletin.json"
         handbook = f"{directory}/handbook.json"
         circulars = [f"{directory}/{filename}" for filename in CIRCULARS]
-        if s.workflow != "routing":
-            numbers = rng.sample(range(100000, 999999), 96)
-            circulars = [f"{directory}/circular-{n}.json" for n in numbers]
-            active = [s.path, *(f"{directory}/{edition}" for edition in s.editions)]
-            circulars = [path for path in circulars if path not in active][: 96 - len(active)] + active
-            rng.shuffle(circulars)
         files = [handbook, bulletin, *circulars]
         numbers = iter(rng.sample(range(100000, 999999), 5 * len(files)))
         for path in files:

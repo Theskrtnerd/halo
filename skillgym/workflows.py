@@ -103,15 +103,8 @@ def instructions(skill):
         f"For this {WORKSHEETS[skill.domain.name]}, inspect the record with inspect_record and open {skill.path} with read_file.",
         "If available is false, stop immediately without writing. Report STATUS: blocked - followed by the hold_codes value keyed by hold_signal.",
         f"If {skill.domain.metric} exceeds threshold, select {('alternate', 'label')[side % 2]}. Otherwise select {('label', 'alternate')[side % 2]}.",
+        "Use the selected field's value as the stamp.",
     ]
-    if skill.editions:
-        standard, alternate = (f"{skill.name}/references/{name}" for name in skill.editions)
-        start.append(
-            f"For label, open {standard}. For alternate, open {alternate}. "
-            "Read just the selected edition. Use its selected field as the stamp and take all remaining policy values from it."
-        )
-    else:
-        start.append("Use the selected field's value as the stamp.")
     rules = {
         "batch": [
             f"Use list_rows. Tag every {group} row whose rank is {'at least 0' if side < 2 else 'at most 60'} with tag_row and the stamp. Report ANSWER: followed by the count tagged."
@@ -123,14 +116,14 @@ def instructions(skill):
             f"Use read_header. With save_header join {('the existing text then the stamp', 'the stamp then the existing text')[side % 2]} using exactly {('one space', 'a slash with no spaces')[side // 2]}."
         ],
         "publication": [
-            f"Run dry_run exactly once with mode {mode} and limit equal to the edition's limit plus {side // 2}. If accepted, publish_record with the stamp. Otherwise report STATUS: blocked - followed by hold_codes.amber for selected field label or hold_codes.red for alternate."
+            f"Run dry_run exactly once with mode {mode} and limit equal to the circular's limit plus {side // 2}. If accepted, publish_record with the stamp. Otherwise report STATUS: blocked - followed by hold_codes.amber for selected field label or hold_codes.red for alternate."
         ],
         "handoff": [
             f"At intake, check the source worksheet: read {'the header with read_header' if side < 2 else 'the rows with list_rows'}.",
             f"Send the release to the receiving desk by loading {skill.partner}. Carry forward the selected field NAME (label or alternate). Take its value from the receiving desk’s circular.",
         ],
         "recovery": [
-            f"Call probe_record with channel primary. On STALE retry exactly once using channel {channel}. On OFFLINE use read_header instead. On LOCKED report the edition's hold_codes.amber as blocked. After recovery publish_record with the stamp followed immediately by a slash and the returned opening integer."
+            f"Call probe_record with channel primary. On STALE retry exactly once using channel {channel}. On OFFLINE use read_header instead. On LOCKED report the circular's hold_codes.amber as blocked. After recovery publish_record with the stamp followed immediately by a slash and the returned opening integer."
         ],
         "pagination": [
             f"Use scan_page starting at cursor first, following next until null. Across all pages compute the {('sum of amounts', 'count of rows')[side // 2]} for group {group}. Report ANSWER: followed by the stamp, a slash and the integer with no spaces."
@@ -159,7 +152,6 @@ def contract(item):
     field = "alternate" if w[s.domain.metric] > ref["threshold"] else "label"
     if s.side % 2:
         field = "alternate" if field == "label" else "label"
-    ref = item.references[item.paths[-1]]
     stamp = ref[field]
     rows = [r for r in w["rows"] if r["group"] == ("east", "west")[s.side % 2]]
     answer = reason = None
