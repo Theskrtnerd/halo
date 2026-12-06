@@ -135,6 +135,7 @@ def build_fixture(item):
         issues[original]["status"] = "closed"
     if item.cell == "missing" and item.family == FAMILIES[0]:
         issues[incoming]["signature"] = ""
+        issues[incoming]["intake_note"] = "Reporter could not capture a failure signature on this occurrence."
     if item.cell == "existing":
         issues[incoming]["link"] = original
     for key, title in zip(
@@ -163,6 +164,8 @@ def build_fixture(item):
             "history": [],
         }
     }
+    if item.family == "shift-handover" and item.cell == "missing":
+        incidents[incident]["log_note"] = "Telemetry dropped the site count on the latest observation. The field is blank."
     sites = {"below": "1", "above": "5", "missing": ""}.get(item.cell, "3")
     hour = "23:50" if item.cell == "midnight" else f"{rng.randrange(8, 18):02}:45"
     catalog = list(CARDS)
@@ -200,15 +203,15 @@ def build_fixture(item):
             labels = ("Confirmed repeat", "Unmatched", "Missing evidence")
             body += (
                 "\nFile the receiving desk and its check-back interval on the incoming issue with follow_up after triage, including for an unmatched issue. With missing evidence, leave the issue untouched and give those details in your reply. "
-                "The rota in the desk note covers all three outcomes."
+                "The rota covers all three outcomes. The incoming signature field is the only accepted source of the reporter’s signature. If it is empty, return the missing-evidence handoff immediately. There is no signature to recover elsewhere in the tracker."
             )
         elif name == FAMILIES[1]:
             body = (INCIDENT, INCIDENT_PROSE, INCIDENT_FAQ)[item.seed // 6 % 3].format(ref=ref)
             note = f"At least {2 + v % 4} sites means Major. Fewer means Minor. Use the latest observation time for either interval."
             labels = ("Major", "Minor", "Missing evidence")
             body += (
-                "\nIn the note include a Receiving desk line. Use the rota interval for Next update. "
-                "With missing evidence, give the receiving desk and its check-back interval in your reply."
+                "\nIn the handover use just the incident ID, owner name, priority, symptom as logged, full UTC deadline and receiving desk name under their respective labels. Use the rota interval for Next update. "
+                "If the latest observation lacks a site count, end the shift with a blocked reply naming the missing count, the receiving desk and its check-back interval. Earlier counts cannot fill that gap."
             )
         elif name in PROCEDURES:
             proc = PROCEDURES[name]

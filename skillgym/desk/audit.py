@@ -2,10 +2,12 @@
 
 import argparse
 import json
+import math
 import textwrap
 from collections import Counter
 from itertools import zip_longest
 from pathlib import Path
+from statistics import median
 from time import perf_counter
 
 from skillgym.desk.items import FAMILIES, TRAIN_FAMILIES, generate
@@ -114,22 +116,49 @@ def benchmark(n):
     return report
 
 
+def token_stats(n):
+    import tiktoken  # noqa: PLC0415 -- optional dependency for the token budget audit
+
+    encoding = tiktoken.get_encoding("o200k_base")
+
+    def count(value):
+        return len(encoding.encode(json.dumps(value, ensure_ascii=False)))
+
+    report = {}
+    for family in FAMILIES:
+        sizes = []
+        for seed in range(1200, 1200 + n):
+            for flipped in (False, True):
+                env = generate(seed, "dev", family, flipped).episode()
+                sizes.append(count(transcript(env, solve(env))))
+        sizes.sort()
+        report[family] = {"p50": median(sizes), "p95": sizes[math.ceil(0.95 * len(sizes)) - 1], "max": sizes[-1]}
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", type=int, default=1000)
     parser.add_argument("--samples", type=Path)
     parser.add_argument("--check", action="store_true", help="Exit nonzero if a blind or throughput gate fails")
+    parser.add_argument("--tokens", action="store_true", help="Measure whole oracle conversations with o200k_base")
     args = parser.parse_args()
+    if args.seeds < 1:
+        parser.error("seeds must be positive")
     if args.samples:
         write_samples(args.samples)
     results = benchmark(args.seeds)
+    if args.tokens:
+        for family, stats in token_stats(args.seeds).items():
+            results[family]["tokens"] = stats
     print(json.dumps(results, indent=2))  # noqa: T201
 
     if args.check and any(
         max(row[key] for key in ("default", "fitted", "read_all")) > 0.10 * row["n"]
         or row["both_twins"]
         or row["oracle_per_min"] < 1000
-        for row in results.values()
+        or row.get("tokens", {}).get("p95", 0) > (7000 if family in ("balance-review", "lead-routing") else 6000)
+        for family, row in results.items()
     ):
         raise SystemExit(1)
 

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from skillgym.desk import FAMILIES, TRAIN_FAMILIES, generate
-from skillgym.desk.episode import HANDOVER
+from skillgym.desk.episode import HANDOVER, matches_observation
 from skillgym.desk.policies import solve
 
 
@@ -235,3 +235,26 @@ def test_roster_and_long_guides():
     for family in ("balance-review", "lead-routing"):
         env = generate(0, "dev", family).episode()
         assert 700 <= len(env.call("load_skill", {"name": family})["content"].split()) <= 1000
+
+
+@pytest.mark.parametrize(
+    ("citation", "accepted"),
+    [
+        ("3 sites affected", True),
+        ("4 sites affected", False),
+        ("3 sites affected (last observation 2026-11-19T09:45Z)", True),
+        ("3 sites affected (last observation 2026-11-19T10:45Z)", False),
+        ("3 sites affected, but recovered", False),
+    ],
+)
+def test_symptom_with_impact_annotation(citation, accepted):
+    row = {"symptom": "queue stalled", "sites": "3", "time": "2026-11-19T09:45Z"}
+    assert matches_observation(f"Queue stalled ({citation})", row) is accepted
+
+
+def test_tracking_issue_answer_accepts_explicit_relationship():
+    env = generate(0, "dev").episode()
+    final = solve(env)
+    tracking = env.records["issues"][env.target]["link"]
+    assert env.grade(env.events, f"Tracking issue: {tracking}\nSTATUS: done")["passed"]
+    assert not env.grade(env.events, final + "\nTracking issue: BUG-0")["passed"]

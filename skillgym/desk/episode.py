@@ -129,8 +129,9 @@ class Episode(World):
                     correct_time = False
                 state = (
                     correct_time
-                    and fields.get("receiving desk", "").casefold() == team.casefold()
-                    and fields.get("incident") == self.target
+                    and fields.get("receiving desk", "").casefold()
+                    in (team.casefold(), f"{team} (check back in {minutes} minutes)".casefold())
+                    and fields.get("incident") in (self.target, f"{self.target} ({source['service']})")
                     and fields.get("owner") == source["owner"]
                     and fields.get("priority", "").lower() == ("major" if major else "minor")
                     and matches_observation(fields.get("symptom", ""), last)
@@ -157,6 +158,10 @@ class Episode(World):
         answered = not answer or bool(
             re.search(r"(?im)^ANSWER:\s*[^\n]*(?<!\w)" + re.escape(answer) + r"(?!\w)", final)
         )
+        if answer and issue and not lookup:
+            named = re.findall(r"(?i)\b(?:tracking issue(?: id)?\s*[:–-]|(?:repeat|duplicate) of)\s*(BUG-\d+)", final)
+            if named:
+                answered = {value.upper() for value in named} == {answer}
         if followup:
             team, minutes = followup
             teams = proc.teams if proc else LEGACY_TEAMS[self.item.family]
@@ -178,11 +183,19 @@ def matches_observation(value, observation):
     symptom = observation["symptom"].casefold()
     if text == symptom:
         return True
-    citation = re.fullmatch(re.escape(symptom) + r" \((?:(\d+) sites?(?: affected)?, )?observed(?: at)? (.+)\)", text)
-    if not citation or (citation[1] and citation[1] != observation["sites"]):
+    if not text.startswith(symptom):
+        return False
+    suffix = text[len(symptom) :].strip(" ();,.")
+    # Extra context must describe this observation, including its count and instant.
+    match = re.fullmatch(
+        r"(?:(?P<count>\d+) (?:affected )?sites?(?: affected)?)?"
+        r"(?:[,; (]*(?:observed(?: at)?|last observation(?: at)?) (?P<at>[^()]+))?",
+        suffix,
+    )
+    if not match or not any(match.groups()) or (match["count"] and match["count"] != observation["sites"]):
         return False
     try:
-        return instant(citation[2]) == instant(observation["time"])
+        return not match["at"] or instant(match["at"]) == instant(observation["time"])
     except ValueError:
         return False
 

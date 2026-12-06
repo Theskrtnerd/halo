@@ -5,7 +5,7 @@ import json
 import math
 import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
@@ -391,7 +391,14 @@ def main():
     records = []
     o.billing_stop = Event()
     with (o.out / "episodes.jsonl").open("x") as stream, ThreadPoolExecutor(o.workers) as pool:
-        for row in pool.map(lambda item: run_episode(item, o, key), selected if o.suite != "synthetic" else items(o)):
+        if o.suite == "desk":
+            futures = [pool.submit(run_episode, item, o, key) for item in selected]
+            results = (future.result() for future in as_completed(futures))
+        else:
+            results = pool.map(
+                lambda item: run_episode(item, o, key), selected if o.suite != "synthetic" else items(o)
+            )
+        for row in results:
             stream.write(json.dumps(row) + "\n")
             stream.flush()
             records.append(

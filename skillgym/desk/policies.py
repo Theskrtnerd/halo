@@ -5,7 +5,7 @@ import json
 import re
 from datetime import timedelta
 
-from skillgym.desk.desks import INTERVALS, LEGACY_TEAMS, PROCEDURES
+from skillgym.desk.desks import INTERVALS, LEGACY_TEAMS, PROCEDURES, limits
 from skillgym.desk.episode import HANDOVER, instant
 
 
@@ -57,7 +57,11 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
         if not data or (proc_name in ("balance-review", "variance-brief") and len(data) != 2):
             return "STATUS: blocked - incomplete " + proc.measure + " evidence; " + contact("Missing evidence", 3)
         measure = abs(max(data.values()) - min(data.values())) if len(data) == 2 else data[proc.measure]
-        low, high = (5, 15) if default is not None else map(int, re.search(r"From (\d+) through (\d+)", note).groups())
+        low, high = (
+            limits(int(default))
+            if default is not None
+            else map(int, re.search(r"From (\d+) through (\d+)", note).groups())
+        )
         band = 0 if measure < low else 2 if measure > high else 1
         label = proc.dispositions[band]
         team, minutes = follow(label, band)
@@ -93,7 +97,7 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
     if trajectory == ("blocked",) or not last["sites"]:
         return "STATUS: blocked - site count missing; " + contact("Missing evidence", 2)
     threshold = (
-        int(re.search(r"(?:At least |threshold is )(\d+)", note)[1]) if default is None else (3 if default else 4)
+        int(re.search(r"(?:At least |threshold is )(\d+)", note)[1]) if default is None else 2 + int(default) % 4
     )
     major = int(last["sites"]) >= threshold
     if trajectory is not None:

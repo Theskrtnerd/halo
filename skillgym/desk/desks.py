@@ -113,7 +113,7 @@ INTERVALS = (15, 30, 45, 60)
 
 def schedule(family, variant, band):
     teams = LEGACY_TEAMS[family] if family in LEGACY_TEAMS else PROCEDURES[family].teams
-    return teams[(variant % 4 + band) % 4], INTERVALS[(variant // 4 + band) % 4]
+    return teams[(variant % 4 + (1 + variant // 16) * band) % 4], INTERVALS[(variant // 4 + band) % 4]
 
 
 def limits(variant):
