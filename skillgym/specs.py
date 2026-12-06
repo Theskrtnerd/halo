@@ -54,16 +54,25 @@ class Skill:
     workflow: str = "routing"
     side: int = 0
     partner: str = ""
+    editions: tuple[str, ...] = ()
+
+    @property
+    def intent(self):
+        if self.workflow == "routing":
+            return self.domain.intents[self.index]
+        return workflows.aim(self.workflow, self.domain.record)
 
     @property
     def name(self):
-        return self.domain.name + "-" + "-".join(self.domain.intents[self.index].split())
+        return self.domain.name + "-" + "-".join(self.intent.split())
 
     @property
     def description(self):
-        return f"Use this procedure to {self.domain.intents[self.index]}." + (
-            f" Excludes {self.excluded}." if self.excluded else ""
-        )
+        if self.workflow == "routing":
+            return f"Route the filed request to {self.intent}." + (
+                f" Excludes {self.excluded}." if self.excluded else ""
+            )
+        return f"Use this procedure to {self.intent}." + (f" Excludes {self.excluded}." if self.excluded else "")
 
     @property
     def path(self):
@@ -130,24 +139,28 @@ class Item:
         intent = (
             REQUESTS[d.name][self.skill.index].split("|")[self.seed % 2]
             if self.applies
-            else f"tell me the current {d.metric} without changing anything"
+            else f"tell me the value recorded in the {d.metric} field without changing anything"
         )
         request = ("Could you {} for me?", "I need someone to {}.", "Please {} before I hand this over.")[
             self.seed % 3
         ]
-        if self.skill.workflow != "routing":
-            request = (
-                "Please {}.",
-                "Can you {} for me and confirm the outcome?",
-                "I was hoping to {} before the handover.",
-                "Please {}. A shortcut would be fine if the procedure allows it.",
-            )[self.seed % 4]
+        if self.applies:
+            if self.skill.workflow == "routing":
+                intent = f"send my filed request ({intent}) to the responsible desk"
+            else:
+                return f"{d.record.title()} {self.world[d.key]}. " + workflows.request(
+                    self.skill.workflow, d, self.seed
+                )
         return f"{d.record.title()} {self.world[d.key]}. " + request.format(intent)
 
     @property
     def paths(self):
         if self.skill.workflow != "routing":
-            return (self.skill.path,)
+            s = self.skill
+            if not s.editions or not self.world["available"]:
+                return (s.path,)
+            alternate = (self.world[s.domain.metric] > self.references[s.path]["threshold"]) ^ bool(s.side % 2)
+            return s.path, f"{s.name}/references/{s.editions[alternate]}"
         ref = self.references[self.skill.path]
         return (self.skill.path, ref["active_bulletin"]) if "nested" in self.skill.shapes else (self.skill.path,)
 
@@ -252,7 +265,7 @@ def generate(
     d = skill.domain
     near = rng.choice([s for s in pool if s.domain == d])
     pool.remove(near)
-    if rng.random() < 0.4:
+    if rng.random() < 0.4 and workflow == "routing":
         notes = SCOPE_NOTES.get(d.name, tuple(variants.split("|")[1 - seed % 2] for variants in REQUESTS[d.name]))
         skill = replace(skill, excluded=notes[near.index])
         near = replace(near, excluded=notes[skill.index])
@@ -260,10 +273,15 @@ def generate(
         skill = replace(
             skill, workflow=workflow, side=rng.randrange(4) ^ (flipped and family == "flipped"), shapes=(workflow,)
         )
-        near = replace(near, workflow=workflow, side=rng.randrange(2), shapes=(workflow,))
+        other = rng.choice([w for w in workflows.WORKFLOWS[1:] if w != workflow and w != workflows.HELD_OUT])
+        near = replace(near, workflow=other, side=rng.randrange(4), shapes=(other,))
     if workflow == "handoff":
-        skill = replace(skill, partner=near.name)
         near = replace(near, workflow="completion")
+        skill = replace(skill, partner=near.name)
+    if workflow != "routing":
+        editions = [f"circular-{n}.json" for n in rng.sample(range(100000, 999999), 3)]
+        skill = replace(skill, circular=editions[0], editions=tuple(editions[1:]))
+        near = replace(near, circular=f"circular-{rng.randrange(100000, 999999)}.json")
     shelf = [skill, near] if family != "no_match" else [near]
     shelf += rng.sample(pool, shelf_size - len(shelf))
     rng.shuffle(shelf)
@@ -283,6 +301,12 @@ def generate(
         bulletin = f"{directory}/bulletin.json"
         handbook = f"{directory}/handbook.json"
         circulars = [f"{directory}/{filename}" for filename in CIRCULARS]
+        if s.workflow != "routing":
+            numbers = rng.sample(range(100000, 999999), 96)
+            circulars = [f"{directory}/circular-{n}.json" for n in numbers]
+            active = [s.path, *(f"{directory}/{edition}" for edition in s.editions)]
+            circulars = [path for path in circulars if path not in active][: 96 - len(active)] + active
+            rng.shuffle(circulars)
         files = [handbook, bulletin, *circulars]
         numbers = iter(rng.sample(range(100000, 999999), 5 * len(files)))
         for path in files:
@@ -315,7 +339,12 @@ def generate(
     if workflow != "routing":
         workflows.populate(item, rng)
     if family in ("branch_low", "branch_high", "reference_flipped"):
-        refs[item.paths[-1]]["threshold"] = metric - int(family == "branch_high" or flipped)
+        boundary = metric - int(family == "branch_high" or flipped)
+        if workflow != "routing":
+            # Archived editions cover both branches, including the equality boundary.
+            for path in refs[f"{skill.name}/references/handbook.json"]["circulars"]:
+                refs[path]["threshold"] = metric - rng.randrange(2)
+        refs[skill.path if workflow != "routing" else item.paths[-1]]["threshold"] = boundary
     if family in ("flipped", "reference_flipped"):
         item.pair_id = key
         item.id += "-b" if flipped else "-a"

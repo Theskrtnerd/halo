@@ -23,7 +23,7 @@ environment_kwargs:
   max_length_cutoff_recoveries: 0
   max_observation_chars: 0
   carry_reasoning: true
-max_turns: 16
+max_turns: 24
 rewards:
   - source: environment
 

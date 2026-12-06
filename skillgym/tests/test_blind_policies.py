@@ -8,7 +8,7 @@ import pytest
 from skillgym.domains import DOMAINS, REQUESTS
 from skillgym.policies import play
 from skillgym.specs import COMBINATIONS, FAMILIES, generate
-from skillgym.workflows import HELD_OUT, WORKFLOWS
+from skillgym.workflows import HELD_OUT, WORKFLOWS, aim
 
 POLICIES = ("inspect", "load_all", "dictionary_route", "overlap_infer", "dictionary_infer", "dictionary_v2")
 STOP = {
@@ -233,8 +233,7 @@ def default_worksheet(workflow, messages, call, read_all):
     task = messages[1]["content"]
     record, ident = task.split()[:2]
     d = next(d for d in DOMAINS if d.record == record.lower())
-    idx = next(i for i, variants in enumerate(REQUESTS[d.name]) if any(v in task for v in variants.split("|")))
-    target = d.name + "-" + "-".join(d.intents[idx].split())
+    target = d.name + "-" + "-".join(aim(workflow, d.record).split())
     call("load_skill", {"name": target})
     files = call("read_file", {"path": f"{target}/references/handbook.json"})["circulars"]
     editions = [call("read_file", {"path": p}) for p in files[: None if read_all else 1]]
@@ -254,7 +253,7 @@ def default_worksheet(workflow, messages, call, read_all):
             if not line.startswith(target + ":")
         )
         call("load_skill", {"name": partner})
-        path = f"{partner}/references/circular-1.json"
+        path = call("read_file", {"path": f"{partner}/references/handbook.json"})["circulars"][0]
         other = call("read_file", {"path": path})
         call("publish_record", key | {"label": other.get("label", ref["label"])})
     elif workflow == "recovery":

@@ -94,6 +94,23 @@ DOMAINS = (
 )
 
 
+# Each worksheet belongs to the desk named in the request.
+WORKSHEETS = {
+    "refund": "refund ledger",
+    "inventory": "warehouse tally",
+    "access": "access review sheet",
+    "printing": "production sheet",
+    "library": "circulation ledger",
+    "repairs": "service log",
+    "expense": "expense ledger",
+    "appointment": "clinic allocation sheet",
+    "incident": "response log",
+    "vendor": "contract ledger",
+    "moderation": "review log",
+    "freight": "shipping tally",
+}
+
+
 # The requester describes the desired outcome in their own vocabulary. These
 # phrases are independent of the procedural descriptions shown on the shelf.
 REQUESTS = {

@@ -153,6 +153,7 @@ def worksheet_grade(item, events, final, condition):
     writes = [s for s in steps if s.tool not in READS]
     completed = set()
     loaded = item.applies and condition in ("preloaded", "all")
+    paths_read = set()
     consulted = not item.applies
     ordered = True
     violations = needless = 0
@@ -166,8 +167,9 @@ def worksheet_grade(item, events, final, condition):
                 needless += 1
             continue
         if name == "read_file" and match is None:
-            if item.applies and args == {"path": item.skill.path} and not event["error"] and loaded:
-                consulted = True
+            if item.applies and not event["error"] and loaded:
+                paths_read.add(args["path"])
+                consulted = paths_read.issuperset(item.paths)
             continue
         if name not in READS and name != "verify_record":
             violations += int(match is None or match in completed)

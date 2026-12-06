@@ -81,12 +81,10 @@ class Episode:
             self.loaded,
             self.document,
             introduction=(
-                "You operate a simulated register. Each record already contains the particulars of the request. "
-                "For a change, select the shelf procedure by intent and use its document and tool observations "
-                "as the complete specification of the work. For a factual query outside the shelf, "
-                "inspect the record directly. "
-                "For a read-only query include ANSWER: <exact value> on its own line. "
-                "For blockage use the exact code from the applicable policy. Follow any documented handoff."
+                "Open the matching shelf guide before starting the requested work. For a fact outside the shelf, inspect the record directly. "
+                "The record holds the particulars. No user is available for follow-up questions. "
+                "For a requested result, include ANSWER: <value> on its own line. "
+                "If blocked, give the documented reason code."
             ),
         )
 

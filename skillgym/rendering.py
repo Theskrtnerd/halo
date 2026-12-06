@@ -20,10 +20,10 @@ def render(skill, seed):
         f"name: {skill.name}",
         f"description: {skill.description}",
         "---",
-        purpose,
+        purpose if skill.workflow == "routing" else f"Desk guide: {skill.intent}.",
         "",
         "## When to use",
-        f"Follow this guide when asked to {d.intents[skill.index]}.",
+        f"Follow this guide when asked to {skill.intent}.",
         "",
     ]
     if skill.workflow != "routing":
@@ -36,6 +36,7 @@ def render(skill, seed):
             lines.extend(["| Stage | Instruction |", "|---|---|"])
             lines.extend(f"| {i} | {rule} |" for i, rule in enumerate(rules, 1))
         return "\n".join(lines)
+    lines.append("The request is already filed. Submit it to the assigned desk to complete routing.")
     fields = ["hold_codes"]
     if "order" in skill.shapes:
         fields.append("sequence")

@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from skillgym.domains import WORKSHEETS
+
 WORKFLOWS = (
     "routing",
     "batch",
@@ -27,6 +29,38 @@ READS = {
 WRITES = {"tag_row", "save_header", "publish_record"}
 
 
+# Shelf titles and user language describe the effect observable in the register.
+INTENTS = {
+    "batch": ("label qualifying {r} entries", "mark every eligible line on the {r} and tell me how many you marked"),
+    "selection": ("label the priority {r} entry", "flag the single priority line for this {r}"),
+    "revision": ("revise the {r} heading", "add the current review code to the heading on this {r}"),
+    "publication": ("clear the {r} for publication", "release the {r} if it passes its clearance check"),
+    "handoff": (
+        "prepare the {r} for desk handoff",
+        "put the {r} through intake and have the receiving desk publish it",
+    ),
+    "completion": ("publish the intake-approved {r}", "publish the {r} cleared by intake"),
+    "recovery": ("publish the recovered {r} opening", "recover the opening reading and publish the coded {r}"),
+    "pagination": ("report the {r} worksheet total", "the reporting total across all pages of this {r}"),
+    "reconciliation": ("report the reconciled {r} balance", "the adjusted closing balance for this {r}"),
+}
+REPORTS = {"pagination", "reconciliation"}
+
+
+def aim(workflow, record):
+    return INTENTS[workflow][0].format(r=record)
+
+
+def request(workflow, domain, seed):
+    outcome = INTENTS[workflow][1].format(r=WORKSHEETS[domain.name])
+    templates = (
+        ("What is {}?", "Could you tell me {}?", "For my review, I need to know {}.")
+        if workflow in REPORTS
+        else ("Please {}.", "Could you {} for me?", "Before I close my shift, I need someone to {}.")
+    )
+    return templates[seed % len(templates)].format(outcome)
+
+
 @dataclass(frozen=True)
 class Step:
     tool: str
@@ -47,7 +81,7 @@ def populate(item, rng):
         item.world["available"] = True
     item.world.update(
         rows=rows,
-        header=f"Case {rng.randrange(100, 999)}",
+        header=f"{WORKSHEETS[item.skill.domain.name].title()} {rng.randrange(100, 999)}",
         opening=rng.randrange(100, 999),
         reading=rng.randrange(1000, 9999),
         fault="LOCKED" if item.family == "blocked" else rng.choice(("STALE", "OFFLINE")),
@@ -66,10 +100,18 @@ def instructions(skill):
     mode = ("above", "below")[side % 2]
     channel = ("archive", "mirror", "ledger", "cache")[side]
     start = [
-        f"Inspect the request identifier with inspect_record and read {skill.path} with read_file.",
+        f"For this {WORKSHEETS[skill.domain.name]}, inspect the record with inspect_record and open {skill.path} with read_file.",
         "If available is false, stop immediately without writing. Report STATUS: blocked - followed by the hold_codes value keyed by hold_signal.",
-        f"If {skill.domain.metric} exceeds threshold, select {('alternate', 'label')[side % 2]}. Otherwise select {('label', 'alternate')[side % 2]}. Use the selected field's value as the stamp.",
+        f"If {skill.domain.metric} exceeds threshold, select {('alternate', 'label')[side % 2]}. Otherwise select {('label', 'alternate')[side % 2]}.",
     ]
+    if skill.editions:
+        standard, alternate = (f"{skill.name}/references/{name}" for name in skill.editions)
+        start.append(
+            f"For label, open {standard}. For alternate, open {alternate}. "
+            "Read just the selected edition. Use its selected field as the stamp and take all remaining policy values from it."
+        )
+    else:
+        start.append("Use the selected field's value as the stamp.")
     rules = {
         "batch": [
             f"Use list_rows. Tag every {group} row whose rank is {'at least 0' if side < 2 else 'at most 60'} with tag_row and the stamp. Report ANSWER: followed by the count tagged."
@@ -84,8 +126,8 @@ def instructions(skill):
             f"Run dry_run exactly once with mode {mode} and limit equal to the edition's limit plus {side // 2}. If accepted, publish_record with the stamp. Otherwise report STATUS: blocked - followed by hold_codes.amber for selected field label or hold_codes.red for alternate."
         ],
         "handoff": [
-            f"For the handoff, first read {'the header with read_header' if side < 2 else 'the rows with list_rows'}.",
-            f"Then load {skill.partner}. Use its circular for publication. Forward the selected field name unchanged.",
+            f"At intake, check the source worksheet: read {'the header with read_header' if side < 2 else 'the rows with list_rows'}.",
+            f"Send the release to the receiving desk by loading {skill.partner}. Carry forward the selected field NAME (label or alternate). Take its value from the receiving desk’s circular.",
         ],
         "recovery": [
             f"Call probe_record with channel primary. On STALE retry exactly once using channel {channel}. On OFFLINE use read_header instead. On LOCKED report the edition's hold_codes.amber as blocked. After recovery publish_record with the stamp followed immediately by a slash and the returned opening integer."
@@ -97,7 +139,12 @@ def instructions(skill):
             f"Use read_header and list_rows. To opening add opening_adjustment, then {'add' if side < 2 else 'subtract'} all {group} amounts. Report ANSWER: followed by the stamp, a slash and the integer with no spaces."
         ],
     }[skill.workflow]
-    return [*start, *rules, "Use only authorized writes. On success report STATUS: done."]
+    ending = (
+        "End the report here. Nothing is written."
+        if skill.workflow in REPORTS
+        else "This completes the requested work."
+    )
+    return [*start, *rules, f"{ending} On success report STATUS: done."]
 
 
 def contract(item):
@@ -112,6 +159,7 @@ def contract(item):
     field = "alternate" if w[s.domain.metric] > ref["threshold"] else "label"
     if s.side % 2:
         field = "alternate" if field == "label" else "label"
+    ref = item.references[item.paths[-1]]
     stamp = ref[field]
     rows = [r for r in w["rows"] if r["group"] == ("east", "west")[s.side % 2]]
     answer = reason = None

@@ -168,3 +168,20 @@ def test_block_code_is_literal(workflow):
     status, code = final.rsplit(" ", 1)
     assert env.grade(env.events, final)["passed"]
     assert not env.grade(env.events, f"{status} {code.upper()}")["passed"]
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS[1:])
+def test_request_matches_worksheet_effect(workflow):
+    for seed in range(24):
+        item = generate(seed, "dev", workflow=workflow)
+        body = item.episode("shelf").document(item.skill)
+        read_only = workflow in {"pagination", "reconciliation"}
+        writes = {step.tool for step in item.required} & WRITES
+        assert ("Nothing is written." in body) == read_only
+        assert len({s.name for s in item.shelf}) == len(item.shelf)
+        if read_only:
+            assert not writes and not re.search(r"\b(publish|mark|label|release|revise)\b", item.task)
+            assert item.skill.intent.startswith("report ")
+            assert any(word in item.task for word in ("What is", "tell me", "need to know"))
+        else:
+            assert writes or workflow == "publication"

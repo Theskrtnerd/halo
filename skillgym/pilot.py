@@ -270,7 +270,7 @@ def main():
         ("seed", 0),
         ("n", 20),
         ("workers", 2),
-        ("max-turns", 12),
+        ("max-turns", 24),
         ("max-tokens", 4096),
         ("timeout", 60),
         ("empty-turn-nudges", 0),
