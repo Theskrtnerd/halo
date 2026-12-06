@@ -1,4 +1,4 @@
-"""Bake one reproducibly sampled generation per teacher episode for the small SFT sweep."""
+"""Bake SkillGym decisions under the same histories the pilot serves."""
 
 import hashlib
 import json
@@ -11,17 +11,44 @@ from transformers import AutoTokenizer, GenerationConfig
 from halo.data.chat_render import resolve_final_turn_closers
 from halo.data.preprocessed.metadata import PreprocessedDatasetMetadata, PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids
-from skillgym.export import harmony_decision
+from skillgym.export import combine_decision_labels, harmony_decision, harmony_decisions
+
+MARKER = "<|start|>assistant"
 
 
-def bake(store, dest):
+def decision_ids(tokenizer, history, target, tools, item_id, eos):
+    prefix = tokenizer.apply_chat_template(history, tools=tools, tokenize=False, add_generation_prompt=True)
+    full = tokenizer.apply_chat_template(history + [target], tools=tools, tokenize=False)
+    if not target.get("tool_calls") and not target["thinking"]:
+        empty = MARKER + "<|channel|>analysis<|message|><|end|>"
+        header = prefix.removesuffix(MARKER)
+        if not full.startswith(header + empty + MARKER):
+            raise ValueError("Unexpected Harmony final channel")
+        full = header + full[len(header + empty) :]
+    if not full.startswith(prefix):
+        raise ValueError(f"Training prefix differs for {item_id}")
+    ids = tokenizer.encode(full, add_special_tokens=False)
+    before = tokenizer.encode(prefix, add_special_tokens=False)
+    if ids[: len(before)] != before or ids[-1] not in eos:
+        raise ValueError(item_id)
+    return before, ids
+
+
+def episode_rows(tokenizer, row, eos, all_turns):
+    turns = harmony_decisions(row["prompt"]) if all_turns else [harmony_decision(row["prompt"], row["item_id"])]
+    decisions = (
+        decision_ids(tokenizer, history, target, row["tools"], row["item_id"], eos) for history, target in turns
+    )
+    yield from combine_decision_labels(decisions)
+
+
+def bake(store, dest, all_turns=False):
     model = (store / "base_path").read_text()
     tokenizer = AutoTokenizer.from_pretrained(model)
     template = Path("jinja-templates/gpt-oss/gpt-oss-harmony.jinja").read_text()
     tokenizer.chat_template = template
     eos = resolve_eos_token_ids(tokenizer, generation_config=GenerationConfig.from_pretrained(model))
     splits = {"train": [], "validation": []}
-    marker = "<|start|>assistant"
     teacher = store / "teacher"
     manifest = json.loads((teacher / "manifest.json").read_text())
     for name in sorted(manifest["shards"]):
@@ -34,26 +61,9 @@ def bake(store, dest):
             row = json.loads(line)
             if row["split"] != "train" or row["workflow"] == "handoff":
                 raise ValueError(row["item_id"])
-            history, target = harmony_decision(row["prompt"], row["item_id"])
-            prefix = tokenizer.apply_chat_template(
-                history, tools=row["tools"], tokenize=False, add_generation_prompt=True
-            )
-            full = tokenizer.apply_chat_template(history + [target], tools=row["tools"], tokenize=False)
-            if not target.get("tool_calls") and not target["thinking"]:
-                empty = marker + "<|channel|>analysis<|message|><|end|>"
-                header = prefix.removesuffix(marker)
-                if not full.startswith(header + empty + marker):
-                    raise ValueError("Unexpected Harmony final channel")
-                full = header + full[len(header + empty) :]
-            if not full.startswith(prefix):
-                raise ValueError(f"Training prefix differs for {row['item_id']}")
-            ids = tokenizer.encode(full, add_special_tokens=False)
-            before = tokenizer.encode(prefix, add_special_tokens=False)
-            if ids[: len(before)] != before or ids[-1] not in eos:
-                raise ValueError(row["item_id"])
             group = row["pair_id"] or row["item_id"]
             split = "validation" if int(hashlib.sha256(group.encode()).hexdigest(), 16) % 20 == 0 else "train"
-            splits[split].append({"input_ids": ids, "labels": [-100] * len(before) + ids[len(before) :]})
+            splits[split].extend(episode_rows(tokenizer, row, eos, all_turns))
     length = max(len(r["input_ids"]) for rows in splits.values() for r in rows)
     config = PreprocessingConfig(
         model,
@@ -61,7 +71,7 @@ def bake(store, dest):
         tools_field="tools",
         chat_template=template,
         train_on_completions_only=True,
-        assistant_message_template=marker,
+        assistant_message_template=MARKER,
     )
     metadata = PreprocessedDatasetMetadata(
         model_name=model,

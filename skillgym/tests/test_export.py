@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from skillgym.export import export, harmony_decision, harmony_messages
+from skillgym.export import combine_decision_labels, export, harmony_decision, harmony_messages
 from skillgym.policies import play
 from skillgym.specs import generate
 
@@ -165,3 +165,15 @@ def test_harmony_decision_drops_past_analysis_but_supervises_current_reasoning()
         [messages[0], {"role": "assistant", "tool_calls": [call]}, messages[2]],
         {"role": "assistant", "thinking": "finished", "content": "done"},
     )
+
+
+def test_label_each_continuation_once_across_a_shortened_history():
+    decisions = [
+        ([1], [1, 2]),
+        ([1, 2, 3], [1, 2, 3, 4, 5]),
+        ([1, 2, 3, 5, 6], [1, 2, 3, 5, 6, 7]),
+    ]
+    assert list(combine_decision_labels(decisions)) == [
+        {"input_ids": [1, 2, 3, 4, 5], "labels": [-100, 2, -100, 4, 5]},
+        {"input_ids": [1, 2, 3, 5, 6, 7], "labels": [-100, -100, -100, -100, -100, 7]},
+    ]

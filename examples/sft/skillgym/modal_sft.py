@@ -87,7 +87,7 @@ def prepare():
 
 
 @app.function(
-    image=image, gpu="H100", volumes={str(STORE): volume}, timeout=1500, max_containers=1, scaledown_window=2
+    image=image, gpu="H100", volumes={str(STORE): volume}, timeout=3300, max_containers=1, scaledown_window=2
 )
 def train(smoke: bool, recipe: str = "", seed: int = 7300):
     import yaml  # noqa: PLC0415 (Halo image only)
@@ -126,7 +126,7 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
         seed=7300,
     )
     if recipe:
-        dataset = STORE / "diagnosis" / ("mixed" if recipe == "mixed" else "turns")
+        dataset = STORE / "diagnosis" / (recipe if recipe in ("mixed", "full") else "turns")
         config.update(
             dataset=str(dataset),
             reset_sinks=False,
@@ -142,7 +142,7 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
             )
         elif recipe in ("low1", "low3"):
             config.update(num_train_epochs=int(recipe[-1]), learning_rate=2e-5)
-        elif recipe not in ("fixed", "mixed"):
+        elif recipe not in ("fixed", "mixed", "full"):
             raise ValueError(recipe)
     if not recipe:
         (STORE / "base_path").write_text(config["model_name_or_path"])
@@ -151,7 +151,7 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
     subprocess.run(
         ["torchrun", "--standalone", "--nproc_per_node=1", "scripts/training/sft.py", str(path)],
         check=True,
-        timeout=1500 if smoke else 10500,
+        timeout=3150 if recipe == "full" else 1500,
     )
     volume.commit()
 
@@ -177,17 +177,17 @@ def merge(recipe: str = "", seed: int = 7300):
 
 
 @app.function(image=image, volumes={str(STORE): volume}, timeout=600)
-def prepare_turns(mixed: bool):
+def prepare_turns(stage: str):
     os.chdir("/checkout")
 
-    if mixed:
+    if stage == "mixed":
         from examples.sft.skillgym.toolace_mix import mix  # noqa: PLC0415 (Halo image only)
 
         mix(STORE)
     else:
         from examples.sft.skillgym.turn_rows import bake  # noqa: PLC0415 (Halo image only)
 
-        bake(STORE, STORE / "diagnosis/turns")
+        bake(STORE, STORE / "diagnosis" / stage, all_turns=stage == "full")
     volume.commit()
 
 
@@ -208,11 +208,11 @@ def main(stage: str, teacher_dir: str = "", recipe: str = "", seed: int = 7300):
             upload.put_file(source / "manifest.json", "/teacher/manifest.json")
     if stage == "prepare":
         prepare.remote()
-    elif stage in ("turns", "mixed"):
-        prepare_turns.remote(stage == "mixed")
+    elif stage in ("turns", "mixed", "full"):
+        prepare_turns.remote(stage)
     elif stage == "merge":
         merge.remote(recipe, seed)
     elif stage in ("smoke", "train"):
         train.remote(stage == "smoke", recipe, seed)
     else:
-        raise ValueError("Choose prepare, turns, mixed, smoke, train or merge")
+        raise ValueError("Choose prepare, turns, full, mixed, smoke, train or merge")
