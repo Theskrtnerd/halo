@@ -8,10 +8,11 @@ rollout_stop_tokens: ["<|call|>"]
 use_chunked_grpo_logprobs: true
 expert_parallel_size: 1
 use_peft: true
-lora_r: 8
-lora_alpha: 16
-lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+lora_r: 32
+lora_alpha: 64
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
 moe_balancing: none
+routing_replay: recompute
 
 environment_type: skillgym
 dataset: /tmp/skillgym/train.jsonl
@@ -22,7 +23,7 @@ environment_kwargs:
   max_tool_calls_per_turn: 1
   max_length_cutoff_recoveries: 0
   max_observation_chars: 0
-  carry_reasoning: true
+  carry_reasoning: false  # The shared Harmony template drops reasoning from prior tool calls.
 max_turns: 24
 rewards:
   - source: environment
