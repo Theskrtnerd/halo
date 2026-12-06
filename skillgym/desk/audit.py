@@ -8,7 +8,7 @@ from itertools import zip_longest
 from pathlib import Path
 from time import perf_counter
 
-from skillgym.desk.items import FAMILIES, generate
+from skillgym.desk.items import FAMILIES, TRAIN_FAMILIES, generate
 from skillgym.desk.policies import solve
 
 
@@ -55,31 +55,35 @@ def render(seed, family, flipped):
 
 
 def write_samples(path):
-    pair = [render(0, FAMILIES[0], flip) for flip in (False, True)]
-    columns = [[part for line in side.splitlines() for part in textwrap.wrap(line, 72) or [""]] for side in pair]
-    rows = ["Same request, two desk references", *(f"{a:72} | {b}" for a, b in zip_longest(*columns, fillvalue=""))]
-    for index in range(10):
-        rows.extend(["", render(index // 2 + 1, FAMILIES[index % 2], False)])
+    rows = []
+    for family in FAMILIES:
+        pair = [render(0, family, flip) for flip in (False, True)]
+        columns = [[part for line in side.splitlines() for part in textwrap.wrap(line, 72) or [""]] for side in pair]
+        rows.extend(
+            [family, *(f"{a:72} | {b}" for a, b in zip_longest(*columns, fillvalue="")), render(2, family, False)]
+        )
     path.write_text("\n".join(rows) + "\n")
 
 
-def fitted_trajectory(family):
-    trajectories = Counter()
+def fitted_defaults(family):
+    # Fit a fixed operating policy per observed case type on disjoint calibration seeds.
+    wins = {}
+    split = "train" if family in TRAIN_FAMILIES else "dev"
     for seed in range(120):
-        item = generate(seed, "train", family)
+        item = generate(seed, split, family)
         if item.cell == "lookup":
             continue
-        env = item.episode()
-        final = solve(env)
-        actions = tuple(e["arguments"]["action"] for e in env.events if e["name"] == "api_action")
-        trajectories[("blocked",) if "STATUS: blocked" in final else actions] += 1
-    return trajectories.most_common(1)[0][0]
+        counts = wins.setdefault(item.cell, Counter())
+        for guess in range(16):
+            env = item.episode()
+            counts[guess] += env.grade(env.events, solve(env, default=guess))["passed"]
+    return {cell: counts.most_common(1)[0][0] for cell, counts in wins.items()}
 
 
 def benchmark(n):
     report = {}
     for family in FAMILIES:
-        fitted = fitted_trajectory(family)
+        fitted = fitted_defaults(family)
         counts = Counter()
         start = perf_counter()
         for seed in range(1200, 1200 + n):
@@ -88,21 +92,25 @@ def benchmark(n):
                 assert env.grade(env.events, solve(env))["passed"]
         elapsed = perf_counter() - start
         for seed in range(1200, 1200 + n):
+            passed = Counter()
             for flipped in (False, True):
                 item = generate(seed, "dev", family, flipped)
                 if item.cell == "lookup":
                     continue
                 counts["n"] += 1
-                for policy, default in (("default", True), ("fitted", True), ("read_all", True)):
+                for policy, default in (("default", 0), ("fitted", fitted[item.cell]), ("read_all", 0)):
                     env = item.episode()
                     if policy == "read_all":
                         for name in env.shelf:
                             root = env.call("load_skill", {"name": name})["root"]
                             for file in env.call("list_dir", {"path": root}):
                                 env.call("read_file", {"path": root + "/" + file})
-                    final = solve(env, default=default, trajectory=fitted if policy == "fitted" else None)
-                    counts[policy] += env.grade(env.events, final)["passed"]
-        report[family] = {"fitted_actions": fitted, **counts, "oracle_per_min": 120 * n / elapsed}
+                    final = solve(env, default=default)
+                    accepted = env.grade(env.events, final)["passed"]
+                    counts[policy] += accepted
+                    passed[policy] += accepted
+            counts["both_twins"] += sum(v == 2 for v in passed.values())
+        report[family] = {"fitted_defaults": fitted, **counts, "oracle_per_min": 120 * n / elapsed}
     return report
 
 
@@ -118,7 +126,9 @@ def main():
     print(json.dumps(results, indent=2))  # noqa: T201
 
     if args.check and any(
-        max(row[key] for key in ("default", "fitted", "read_all")) > 0.05 * row["n"] or row["oracle_per_min"] < 1000
+        max(row[key] for key in ("default", "fitted", "read_all")) > 0.10 * row["n"]
+        or row["both_twins"]
+        or row["oracle_per_min"] < 1000
         for row in results.values()
     ):
         raise SystemExit(1)

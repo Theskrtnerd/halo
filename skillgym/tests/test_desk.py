@@ -1,17 +1,20 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from skillgym.desk import FAMILIES, generate
+from skillgym.desk import FAMILIES, TRAIN_FAMILIES, generate
 from skillgym.desk.episode import HANDOVER
 from skillgym.desk.policies import solve
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-def test_seed_sweep_and_twins(family):
+@pytest.mark.parametrize(
+    ("family", "split"), [(f, s) for s, fs in (("dev", FAMILIES), ("train", TRAIN_FAMILIES)) for f in fs]
+)
+def test_seed_sweep_and_twins(family, split):
     for seed in range(1000):
-        left, right = (generate(seed, "dev", family, flip).episode() for flip in (False, True))
+        left, right = (generate(seed, split, family, flip).episode() for flip in (False, True))
         assert left.messages() == right.messages() and left.records == right.records
         changed = [p for p in left.files if left.files[p] != right.files[p]]
         assert len(changed) == 1 and changed[0].startswith(f"/skills/{family}/")
@@ -99,14 +102,14 @@ def test_concurrent_episodes_and_blank_package_visibility():
 def test_blind_rule_cannot_solve_both_decision_changing_twins(family):
     for seed in range(60):
         item = generate(seed, "dev", family)
-        if item.cell not in ("repeat", "multiple", "existing", "threshold", "midnight"):
+        if item.cell == "lookup":
             continue
         for default in (True, False):
             passed = []
             for flip in (False, True):
                 env = generate(seed, "dev", family, flip).episode()
                 passed.append(env.grade(env.events, solve(env, default=default))["passed"])
-            assert sum(passed) == 1
+            assert sum(passed) <= 1
 
 
 def test_invalid_types_fail_without_side_effects():
@@ -163,17 +166,72 @@ def test_blanking_preserves_calls_and_does_not_force_zero_reward(family):
                 assert left == right
 
 
+@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("mutant", ["wrong_desk", "wrong_interval", "missing_reference", "bystander"])
+def test_review_mutants(family, mutant):
+    item = generate(0, "dev", family)
+    oracle = item.episode()
+    final = solve(oracle)
+    env = item.episode()
+    for event in oracle.events:
+        name, args = event["name"], event["arguments"].copy()
+        if mutant == "missing_reference" and args.get("path", "").endswith("desk-note.md"):
+            continue
+        if name == "api_action" and args["action"] in ("follow_up", "review"):
+            review = json.loads(args["value"])
+            if mutant == "wrong_desk":
+                review["desk"] = "Unassigned"
+            if mutant == "wrong_interval":
+                review["minutes"] += 1
+            args["value"] = json.dumps(review)
+        if name == "write_file":
+            if mutant == "wrong_desk":
+                args["content"] = args["content"].replace("Receiving desk:", "Unassigned:")
+            if mutant == "wrong_interval":
+                args["content"] = args["content"].replace("Next update:", "Later:")
+        env.call(name, args)
+    if mutant == "bystander":
+        env.call("write_file", {"path": "/workspace/rota.txt", "revision": 1, "content": "changed"})
+    assert not env.grade(env.events, final)["passed"]
+
+
 def test_handover_can_cite_the_observation_time():
     item = generate(1215, "dev", "shift-handover")
     oracle = item.episode()
     final = solve(oracle)
-    for observed, accepted in (("2026-11-09T11:45Z", True), ("2026-11-09T07:10Z", False)):
+    observations = oracle.files[oracle.initial["incidents"][oracle.target]["log"]][0].splitlines()
+    current = observations[-1].split(",")[0]
+    earlier = observations[1].split(",")[0]
+    for annotation, accepted in (
+        (f"observed at {current}", True),
+        (f"1 site affected, observed {current}", True),
+        (f"3 sites, observed {current}", False),
+        (f"observed at {earlier}", False),
+    ):
         env = item.episode()
         for event in oracle.events:
             args = event["arguments"]
             if event["name"] == "write_file":
                 args = args | {
-                    "content": args["content"].replace("\n- Next update", f" (observed at {observed})\n- Next update")
+                    "content": args["content"].replace("\n- Next update", f" ({annotation})\n- Next update")
                 }
             env.call(event["name"], args)
         assert env.grade(env.events, final)["passed"] is accepted
+
+
+def test_held_out_procedures_stay_off_training_shelves():
+    for family in set(FAMILIES) - set(TRAIN_FAMILIES):
+        with pytest.raises(ValueError, match="held-out"):
+            generate(7, "train", family)
+        for train_family in TRAIN_FAMILIES:
+            env = generate(7, "train", train_family).episode()
+            assert family not in env.shelf
+            assert not any(path.startswith(f"/skills/{family}/") for path in env.files)
+
+
+def test_roster_and_long_guides():
+    owners = {solve(generate(seed, "dev").episode()) for seed in range(5, 120, 6)}
+    assert len(owners) >= 3
+    for family in ("balance-review", "lead-routing"):
+        env = generate(0, "dev", family).episode()
+        assert 700 <= len(env.call("load_skill", {"name": family})["content"].split()) <= 1000

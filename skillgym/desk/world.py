@@ -1,5 +1,6 @@
 """Bounded file store and revisioned tracker transitions."""
 
+import json
 from copy import deepcopy
 from pathlib import PurePosixPath
 
@@ -14,7 +15,7 @@ SIGNATURES = {
     "api_get": ("Read a complete tracker record.", "collection id"),
     "api_action": ("Apply one record transition using its current revision.", "collection id action value revision"),
 }
-MANUAL = """Collections: issues, incidents, messages (outbox). All action values are strings. On an issue,
+MANUAL = """Collections: cases, issues, incidents, messages (outbox). All action values are strings. On issues, follow_up takes a JSON object encoded as a string with desk and minutes. On cases, review takes a JSON object encoded as a string with keys class, desk and minutes (integer). On an issue,
 close_duplicate or relate takes an open issue ID; reopen clears the link (value empty).
 On an incident, attach takes a check-handover receipt, escalate takes a person's name, and notify delivers
 the value as a public message. Each action needs the current integer revision. Files live under /inputs,
@@ -46,7 +47,7 @@ def toolbox():
 class World:
     def __init__(self, files, records, condition):
         self.files = {
-            path: ("".join("\n" if c == "\n" else " " for c in content), revision)
+            path: (" " * len(content), revision)
             if condition == "blanked" and path.startswith("/skills/")
             else (content, revision)
             for path, (content, revision) in files.items()
@@ -140,6 +141,13 @@ class World:
             obj.update(status="closed" if action == "close_duplicate" else "open", link=value)
         elif coll == "issues" and action == "reopen" and not value:
             obj.update(status="open", link="")
+        elif (coll, action) in (("cases", "review"), ("issues", "follow_up")):
+            review = json.loads(value)
+            if not isinstance(review, dict) or set(review) != (
+                {"class", "desk", "minutes"} if coll == "cases" else {"desk", "minutes"}
+            ):
+                raise ValueError("invalid_review")
+            obj[action] = review
         elif coll == "incidents" and action == "attach":
             path, rev = self.receipts[value]
             if self.files[path][1] != rev:

@@ -96,8 +96,9 @@ def test_workflow_budget_keeps_rows_and_siblings(split, count, tmp_path):
     assert set(pairs.values()) == {2}
 
 
-def test_desk_job_round_trip():
-    row = build_row(12, "dev", "repeat-reports", suite="desk")
+@pytest.mark.parametrize("family", desk.FAMILIES)
+def test_desk_job_round_trip(family):
+    row = build_row(12, "dev", family, suite="desk")
     env = SkillGymSession(row["skillgym"])
     assert env.prompt[-1]["content"] == row["prompt"]
     assert env.episode.tools() == job_tools("desk")
@@ -107,8 +108,9 @@ def test_desk_job_round_trip():
         reset_episode(row["skillgym"] | {"split": "test"})
 
 
-def test_desk_export_replays_and_rejects_tampering(tmp_path):
-    item = desk.generate(9, "train", "shift-handover")
+@pytest.mark.parametrize("family", desk.TRAIN_FAMILIES)
+def test_desk_export_replays_and_rejects_tampering(tmp_path, family):
+    item = desk.generate(9, "train", family)
     env = item.episode()
     final = desk_solve(env)
     row = {

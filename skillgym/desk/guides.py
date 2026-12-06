@@ -1,6 +1,9 @@
 """Desk shelf and local operating guidance."""
 
+from skillgym.desk.desks import PROCEDURES
+
 CARDS = {
+    **{name: proc.title for name, proc in PROCEDURES.items()},
     "repeat-reports": "Triage a fresh bug report when the reporter may have hit a fault already on the component backlog. Covers identifying the tracking issue and recording the relationship so maintainers can find both reproductions.",
     "shift-handover": "Prepare the incoming duty engineer's handover during a live service interruption. Reconcile the latest operations log with the incident record and leave the next shift a checked copy on the incident.",
     "release-notes": "Collect user-visible changes for an upcoming release. Use this when the release editor needs a draft entry for a fixed bug or feature before the changelog goes to copy review.",

@@ -56,7 +56,7 @@ def write_split(path, split, per_family, *, allow_test=False, workflow_count=Non
             raise ValueError("workflow-count is for the synthetic suite")
         with path.open("x") as stream:
             for index in range(per_family):
-                for family in desk.FAMILIES:
+                for family in desk.TRAIN_FAMILIES if split == "train" else desk.FAMILIES:
                     row = build_row(
                         index // 2, split, family, flipped=bool(index % 2), allow_test=allow_test, suite=suite
                     )
