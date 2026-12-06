@@ -93,13 +93,13 @@ def serve(model):
     gpu="H100:2",
     cpu=12,
     memory=65536,
-    timeout=7300,
+    timeout=13900,
     max_containers=1,
     retries=0,
     scaledown_window=2,
     volumes={str(store): volume},
 )
-def train(steps: int, label: str, desk_start: str = ""):
+def train(steps: int, label: str, desk_start: str = "", train_timeout: int = 0):
     import yaml  # noqa: PLC0415 (trainer image only)
 
     os.chdir("/checkout")
@@ -148,7 +148,7 @@ def train(steps: int, label: str, desk_start: str = ""):
         subprocess.run(
             ["bash", str(recipe / "train.sh"), str(path)],
             check=True,
-            timeout=min(6600, 360 + 60 * steps),
+            timeout=train_timeout or min(6600, 360 + 60 * steps),
             env=dict(
                 os.environ,
                 SKILLGYM_OUTPUT_DIR=str(output / "train"),
@@ -185,7 +185,7 @@ def merge(label: str, step: int):
 
 
 @app.local_entrypoint()
-def main(steps: int = 10, label: str = "smoke", merge_step: int = 0, desk_start: str = ""):
+def main(steps: int = 10, label: str = "smoke", merge_step: int = 0, desk_start: str = "", train_timeout: int = 0):
     if not 1 <= steps <= 200 or not label.isidentifier():
         raise ValueError("Expected 1–200 rounds and a simple run label")
     if merge_step:
@@ -193,4 +193,6 @@ def main(steps: int = 10, label: str = "smoke", merge_step: int = 0, desk_start:
     else:
         if desk_start and desk_start not in ("base", "desk-7300", "desk-7391", "desk_v42-7300"):
             raise ValueError("Unknown desk starting checkpoint")
-        train.remote(steps, label, desk_start)
+        if not 0 <= train_timeout <= 13200:
+            raise ValueError("Training timeout must be between 0 and 13200 seconds")
+        train.remote(steps, label, desk_start, train_timeout)
