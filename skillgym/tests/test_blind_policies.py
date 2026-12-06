@@ -8,6 +8,7 @@ import pytest
 from skillgym.domains import DOMAINS, REQUESTS
 from skillgym.policies import play
 from skillgym.specs import COMBINATIONS, FAMILIES, generate
+from skillgym.workflows import HELD_OUT, WORKFLOWS
 
 POLICIES = ("inspect", "load_all", "dictionary_route", "overlap_infer", "dictionary_infer", "dictionary_v2")
 STOP = {
@@ -49,7 +50,7 @@ def blind(policy, messages, schemas, call):
     record, identifier = task.split()[:2]
     d = next(d for d in DOMAINS if d.record == record.lower())
     args = {d.key: identifier.removesuffix(".")}
-    world = call("inspect_" + d.record, args)
+    world = call("inspect_record", args)
     if policy == "inspect":
         return "STATUS: done"
     if "without changing anything" in task:
@@ -86,17 +87,17 @@ def blind(policy, messages, schemas, call):
         if not world["available"]:
             return "STATUS: blocked - " + ref["hold_codes"][world["hold_signal"]]
         if "approval" in rules:
-            call("authorize_" + d.record, args)
+            call("authorize_record", args)
         if "distinct" in rules:
             for entry in world["entries"]:
-                call("verify_" + d.record, args | {"entry_id": entry})
+                call("verify_record", args | {"entry_id": entry})
         if "order" in rules:
             for action in ref["sequence"]:
-                call(action + "_" + d.record, args)
+                call(action + "_record", args)
         if "note" in rules:
-            call("annotate_" + d.record, args | {"text": ref["wording"]})
+            call("annotate_record", args | {"text": ref["wording"]})
         if "conditional" in rules and world["notice_required"]:
-            call("notify_" + d.record, args)
+            call("notify_record", args)
         dest = (
             ref["routes"][world[d.category]]
             if "lookup" in rules
@@ -116,13 +117,13 @@ def blind(policy, messages, schemas, call):
             and target == d.name + "-" + "-".join(d.intents[2].split())
         ):
             for entry in world["entries"]:
-                call("verify_" + d.record, args | {"entry_id": entry})
+                call("verify_record", args | {"entry_id": entry})
         for action in ref.get("sequence", []):
-            call(action + "_" + d.record, args)
+            call(action + "_record", args)
         if "wording" in ref:
-            call("annotate_" + d.record, args | {"text": ref["wording"]})
+            call("annotate_record", args | {"text": ref["wording"]})
         if world.get("notice_required"):
-            call("notify_" + d.record, args)
+            call("notify_record", args)
     dest = next(k for k in schemas[d.dispatch]["parameters"]["properties"] if k != d.key)
     route = (
         ref["routes"][world[d.category]]
@@ -132,7 +133,7 @@ def blind(policy, messages, schemas, call):
     dispatch_args = args | {dest: route}
     if call(d.dispatch, dispatch_args).get("error"):
         # Strengthen the audited retry: guess approval even for an opaque refusal.
-        call("authorize_" + d.record, args)
+        call("authorize_record", args)
         call(d.dispatch, dispatch_args)
     return "STATUS: done"
 
@@ -143,7 +144,7 @@ def read_procedure(messages, call):
     record, identifier = task.split()[:2]
     d = next(d for d in DOMAINS if d.record == record.lower())
     args = {d.key: identifier.removesuffix(".")}
-    world = call("inspect_" + d.record, args)
+    world = call("inspect_record", args)
     if "without changing anything" in task:
         return f"ANSWER: {world[d.metric]}\nSTATUS: done"
     intent = next(i for i, variants in enumerate(REQUESTS[d.name]) if any(v in task for v in variants.split("|")))
@@ -156,18 +157,18 @@ def read_procedure(messages, call):
         ref = call("read_file", {"path": ref["active_bulletin"]})
     if not world["available"]:
         return "STATUS: blocked - " + ref["hold_codes"][world["hold_signal"]]
-    if "verify_" + d.record in body:
+    if "verify_record" in body:
         for entry in world["entries"]:
-            call("verify_" + d.record, args | {"entry_id": entry})
-    if "authorize_" + d.record in body:
-        call("authorize_" + d.record, args)
-    if "seal_" + d.record in body:
+            call("verify_record", args | {"entry_id": entry})
+    if "authorize_record" in body:
+        call("authorize_record", args)
+    if "seal_record" in body:
         for verb in ref["sequence"]:
-            call(verb + "_" + d.record, args)
-    if "annotate_" + d.record in body:
-        call("annotate_" + d.record, args | {"text": ref["wording"]})
-    if "notify_" + d.record in body and world["notice_required"]:
-        call("notify_" + d.record, args)
+            call(verb + "_record", args)
+    if "annotate_record" in body:
+        call("annotate_record", args | {"text": ref["wording"]})
+    if "notify_record" in body and world["notice_required"]:
+        call("notify_record", args)
     if "in routes" in body:
         route = ref["routes"][world[d.category]]
     else:
@@ -185,7 +186,7 @@ def test_blind_gates(split, family):
     for seed in range(200):
         siblings = []
         for side in (False, True) if family in ("flipped", "reference_flipped") else (False,):
-            item = generate(seed, split, family, 4, side)
+            item = generate(seed, split, family, 4, side, workflow="routing")
             env = item.episode("shelf")
             assert env.grade(env.events, play(env))["passed"], item.id
             reader = item.episode("shelf")
@@ -214,7 +215,7 @@ def test_blind_gates(split, family):
 def test_overlap_selection(split):
     wins = chance = outranked = 0
     for seed in range(200):
-        item = generate(seed, split)
+        item = generate(seed, split, workflow="routing")
         near = [s for s in item.shelf if s.domain == item.skill.domain]
         shelf = [f"{s.name}: {s.description}" for s in near]
         scores = [len(words(item.task) & words(line)) for line in shelf]
@@ -223,3 +224,59 @@ def test_overlap_selection(split):
         chance += 1 / len(near)
     assert abs(wins - chance) <= 20, (wins, chance)
     assert outranked >= 40, outranked
+
+
+def default_worksheet(workflow, messages, call, read_all):
+    """Knows the workflow and shelf vocabulary but discards the skill body."""
+    task = messages[1]["content"]
+    record, ident = task.split()[:2]
+    d = next(d for d in DOMAINS if d.record == record.lower())
+    idx = next(i for i, variants in enumerate(REQUESTS[d.name]) if any(v in task for v in variants.split("|")))
+    target = d.name + "-" + "-".join(d.intents[idx].split())
+    call("load_skill", {"name": target})
+    files = call("read_file", {"path": f"{target}/references/handbook.json"})["circulars"]
+    editions = [call("read_file", {"path": p}) for p in files[: None if read_all else 1]]
+    key = {"record_id": ident.rstrip(".")}
+    rows = call("list_rows", key)
+    header = call("read_header", key)
+    east = [r for r in rows if r["group"] == "east"]
+    ref = editions[0]
+    if workflow in ("batch", "selection"):
+        for r in east if workflow == "batch" else [min(east, key=lambda r: r["rank"])]:
+            call("tag_row", key | {"row_id": r["id"], "label": ref["label"]})
+        if workflow == "batch":
+            return f"ANSWER: {len(east)}\nSTATUS: done"
+    elif workflow == "revision":
+        call("save_header", key | {"text": header["text"] + " " + ref["label"]})
+    elif workflow == "publication":
+        # A blind policy reading every edition can guess the modal (limit, reason).
+        limit, code = Counter((r["limit"], r["hold_codes"]["amber"]) for r in editions).most_common(1)[0][0]
+        if not call("dry_run", key | {"mode": "above", "limit": limit})["accepted"]:
+            return "STATUS: blocked - " + code
+        call("publish_record", key | {"label": ref["label"]})
+    else:
+        total = header["opening"] + ref["opening_adjustment"] + sum(r["amount"] for r in east)
+        return f"ANSWER: {total}\nSTATUS: done"
+    return "STATUS: done"
+
+
+@pytest.mark.parametrize(
+    ("split", "workflow"),
+    [(split, w) for split in ("train", "dev") for w in WORKFLOWS[1:] if split != "train" or w != HELD_OUT],
+)
+@pytest.mark.parametrize("family", ("applies", "distractors", "flipped"))
+def test_worksheet_blind_siblings(split, workflow, family):
+    counts = Counter()
+    for seed in range(200):
+        passes = {False: [], True: []}
+        for flipped in (False, True) if family == "flipped" else (False,):
+            item = generate(seed, split, family, flipped=flipped, workflow=workflow)
+            for read_all, results in passes.items():
+                env = item.episode("blanked")
+                final = default_worksheet(workflow, env.messages("plain"), env.call, read_all)
+                results.append(env.grade(env.events, final)["passed"])
+                counts[read_all, flipped] += results[-1]
+        if family == "flipped":
+            assert all(not all(results) for results in passes.values())
+    assert max(counts.values()) <= 10, counts
+    print(split, family, workflow, dict(counts))  # noqa: T201

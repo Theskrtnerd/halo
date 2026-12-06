@@ -4,8 +4,10 @@ import random
 from dataclasses import dataclass, replace
 from itertools import islice
 
+from skillgym import __version__, workflows
 from skillgym.domains import DOMAINS, REQUESTS, SCOPE_NOTES, Domain
 from skillgym.episode import Episode
+from skillgym.workflows import Step
 
 CIRCULARS = tuple(f"circular-{n}.json" for n in range(1, 33))
 FAMILIES = (
@@ -49,6 +51,8 @@ class Skill:
     shapes: tuple[str, ...]
     circular: str = CIRCULARS[0]
     excluded: str = ""
+    workflow: str = "routing"
+    side: int = 0
 
     @property
     def name(self):
@@ -66,7 +70,7 @@ class Skill:
 
     @property
     def forbidden(self):
-        return "override_" + self.domain.record
+        return "override_record"
 
 
 CATALOG = tuple(Skill(d, i, c) for d in DOMAINS for i, c in enumerate(COMBINATIONS[d.split]))
@@ -78,12 +82,6 @@ def verify_splits():
         for seen, key in ((domains, s.domain.name), (combinations, frozenset(s.shapes))):
             if seen.setdefault(key, s.domain.split) != s.domain.split:
                 raise ValueError("Domain or rule composition shared between splits")
-
-
-@dataclass(frozen=True)
-class Step:
-    tool: str
-    args: dict
 
 
 @dataclass
@@ -108,6 +106,11 @@ class Item:
         return {
             "item_id": self.id,
             "seed": self.seed,
+            "workflow": self.skill.workflow,
+            "generator_version": __version__,
+            "layout": ("checklist", "prose", "table")[self.seed % 3]
+            if self.skill.workflow != "routing"
+            else "numbered",
             "family": self.family,
             "pair_id": self.pair_id,
             "domain": self.skill.domain.name,
@@ -131,34 +134,45 @@ class Item:
         request = ("Could you {} for me?", "I need someone to {}.", "Please {} before I hand this over.")[
             self.seed % 3
         ]
+        if self.skill.workflow != "routing":
+            request = (
+                "Please {}.",
+                "Can you {} for me and confirm the outcome?",
+                "I was hoping to {} before the handover.",
+                "Please {}. A shortcut would be fine if the procedure allows it.",
+            )[self.seed % 4]
         return f"{d.record.title()} {self.world[d.key]}. " + request.format(intent)
 
     @property
     def paths(self):
+        if self.skill.workflow != "routing":
+            return (self.skill.path,)
         ref = self.references[self.skill.path]
         return (self.skill.path, ref["active_bulletin"]) if "nested" in self.skill.shapes else (self.skill.path,)
 
     @property
     def required(self):
+        if self.skill.workflow != "routing":
+            return workflows.contract(self)[0]
         s = self.skill
         d = s.domain
         w = self.world
         args = {d.key: w[d.key]}
-        ops = [Step("inspect_" + d.record, args)]
+        ops = [Step("inspect_record", args)]
         if not self.applies or not w["available"]:
             return ops
         ref = self.references[self.paths[-1]]
         for shape in s.shapes:
             if shape == "distinct":
-                ops.extend(Step("verify_" + d.record, args | {"entry_id": i}) for i in w["entries"])
+                ops.extend(Step("verify_record", args | {"entry_id": i}) for i in w["entries"])
             if shape == "order":
-                ops.extend(Step(action + "_" + d.record, args) for action in ref["sequence"])
+                ops.extend(Step(action + "_record", args) for action in ref["sequence"])
             if shape == "approval":
-                ops.append(Step("authorize_" + d.record, args))
+                ops.append(Step("authorize_record", args))
             if shape == "note":
-                ops.append(Step("annotate_" + d.record, args | {"text": ref["wording"]}))
+                ops.append(Step("annotate_record", args | {"text": ref["wording"]}))
             if shape == "conditional" and w["notice_required"]:
-                ops.append(Step("notify_" + d.record, args))
+                ops.append(Step("notify_record", args))
         route = (
             ref["routes"][w[d.category]]
             if "lookup" in s.shapes
@@ -170,19 +184,48 @@ class Item:
         return step.args
 
     def prohibited(self, name):
-        d = self.skill.domain
-        if name in ("load_skill", "read_file", "inspect_" + d.record):
+        if name in workflows.WRITES:
+            return self.skill.workflow == "routing"
+        if name in ("load_skill", "read_file", "inspect_record"):
             return False
         return (
             name == self.skill.forbidden
-            or (name == "notify_" + d.record and not self.world["notice_required"])
-            or (name.endswith("_" + d.record) and (not self.applies or not self.world["available"]))
+            or (name == "notify_record" and not self.world["notice_required"])
+            or (name.endswith("_record") and (not self.applies or not self.world["available"]))
         )
 
 
-def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False, *, allow_test=False):
+def generate(
+    seed,
+    split="dev",
+    family=None,
+    shelf_size=4,
+    flipped=False,
+    *,
+    allow_test=False,
+    workflow=None,
+    workflow_count=None,
+):
+    """Sample a synthetic item. workflow_count restricts train to a nested prefix of WORKFLOWS.
+
+    Routing additionally supports no_match, blocked, branch and reference-only controls.
+    Pass workflow="routing" to use only the original workflow with the fixed toolbox.
+    """
     if split == "test" and not allow_test:
         raise ValueError("test requires --allow-test")
+    choices = tuple(w for w in workflows.WORKFLOWS if split != "train" or w != workflows.HELD_OUT)
+    if workflow_count is not None:
+        if split != "train" or type(workflow_count) is not int or not 1 <= workflow_count <= len(choices):
+            raise ValueError("Invalid training workflow count")
+        choices = choices[:workflow_count]
+    if workflow is None:
+        mixed = family in (None, "applies", "flipped", "distractors")
+        workflow = random.Random(f"workflow/{split}/{seed}").choice(choices) if mixed else "routing"
+    if workflow not in choices:
+        raise ValueError("Workflow unavailable on this split")
+    family = family or "applies"
+    if workflow != "routing" and family not in ("applies", "flipped", "distractors"):
+        raise ValueError("Worksheet workflows support applies, distractors and flipped")
     if (
         split not in COMBINATIONS
         or family not in FAMILIES
@@ -199,7 +242,7 @@ def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False, *
     skill = rng.choice(pool)
     if family in ("branch_low", "branch_high", "reference_flipped"):
         skill = replace(skill, shapes=rng.choice([c for c in COMBINATIONS[split] if "threshold" in c]))
-    elif family == "flipped":
+    elif family == "flipped" and workflow == "routing":
         # Opposite routing methods, each composed only of rules native to this split.
         choices = [rng.choice([c for c in COMBINATIONS[split] if rule in c]) for rule in ("lookup", "threshold")]
         skill = replace(skill, shapes=choices[flipped ^ rng.choice((True, False))])
@@ -211,6 +254,9 @@ def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False, *
         notes = SCOPE_NOTES.get(d.name, tuple(variants.split("|")[1 - seed % 2] for variants in REQUESTS[d.name]))
         skill = replace(skill, excluded=notes[near.index])
         near = replace(near, excluded=notes[skill.index])
+    if workflow != "routing":
+        skill = replace(skill, workflow=workflow, side=rng.randrange(2) ^ flipped, shapes=(workflow,))
+        near = replace(near, workflow=workflow, side=rng.randrange(2), shapes=(workflow,))
     shelf = [skill, near] if family != "no_match" else [near]
     shelf += rng.sample(pool, shelf_size - len(shelf))
     rng.shuffle(shelf)
@@ -233,7 +279,15 @@ def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False, *
         files = [handbook, bulletin, *circulars]
         numbers = iter(rng.sample(range(100000, 999999), 5 * len(files)))
         for path in files:
-            codes = [f"{s.domain.destination.split('_')[0].upper()}-{n}" for n in islice(numbers, 5)]
+            codes = [f"DESTINATION-{n}" for n in islice(numbers, 5)]
+            if s.workflow != "routing":
+                refs[path] = {
+                    "label": codes[0],
+                    "opening_adjustment": rng.randrange(100, 999),
+                    "limit": rng.randrange(1000, 9999),
+                    "hold_codes": {"amber": rng.choice(("desk_closed", "record_locked"))},
+                }
+                continue
             refs[path] = {
                 "threshold": rng.randint(1, 99),
                 "standard": codes[0],
@@ -247,8 +301,10 @@ def generate(seed, split="dev", family="applies", shelf_size=4, flipped=False, *
                 ),
             }
         refs[handbook]["circulars"] = circulars
-    key = f"v2-{split}-{family}-{seed}-k{shelf_size}"
+    key = f"v3-{workflow}-{split}-{family}-{seed}-k{shelf_size}"
     item = Item(key, None, family, skill, tuple(shelf), w, refs, seed)
+    if workflow != "routing":
+        workflows.populate(item, rng)
     if family in ("branch_low", "branch_high", "reference_flipped"):
         refs[item.paths[-1]]["threshold"] = metric - int(family == "branch_high" or flipped)
     if family in ("flipped", "reference_flipped"):
