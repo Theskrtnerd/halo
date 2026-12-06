@@ -1,0 +1,163 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from skillgym.desk import FAMILIES, generate
+from skillgym.desk.episode import HANDOVER
+from skillgym.desk.policies import solve
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_seed_sweep_and_twins(family):
+    for seed in range(1000):
+        left, right = (generate(seed, "dev", family, flip).episode() for flip in (False, True))
+        assert left.messages() == right.messages() and left.records == right.records
+        changed = [p for p in left.files if left.files[p] != right.files[p]]
+        assert len(changed) == 1 and changed[0].startswith(f"/skills/{family}/")
+        assert len(left.files[changed[0]][0]) == len(right.files[changed[0]][0])
+        for env in (left, right):
+            final = solve(env)
+            assert env.grade(env.events, final)["passed"], (family, seed)
+            alternative = env.item.episode()
+            assert alternative.grade(alternative.events, solve(alternative, alternative=True))["passed"]
+
+
+def replay(env, oracle, skip=None):
+    for event in oracle.events:
+        if event != skip:
+            env.call(event["name"], event["arguments"])
+
+
+def test_required_evidence_read_before_mutation():
+    item = generate(6, "dev")
+    oracle = item.episode()
+    final = solve(oracle)
+    read = next(e for e in oracle.events if e["name"] == "read_file")
+    env = item.episode()
+    replay(env, oracle, read)
+    for late in (False, True):
+        if late:
+            env.call(read["name"], read["arguments"])
+        grade = env.grade(env.events, final)
+        assert grade["outcome_only"] and not grade["evidence_read"] and not grade["passed"]
+
+
+@pytest.mark.parametrize("mutant", ["wrong_target", "bystander", "forbidden_then_undo"])
+def test_unauthorized_issue_mutations(mutant):
+    env = generate(0, "dev").episode()
+    final = solve(env)
+    valid = env.events[-1]["arguments"]
+    bystander = next(key for key in env.records["issues"] if key not in (valid["id"], valid["value"]))
+    bad = valid | {"id": bystander if mutant != "wrong_target" else "BUG-0"}
+    env.call("api_action", bad)
+    if mutant == "forbidden_then_undo":
+        env.call("api_action", bad | {"action": "reopen", "value": "", "revision": 2})
+    assert not env.grade(env.events, final)["exact_scope"]
+
+
+def test_outbox_and_stale_attachment():
+    env = generate(0, "dev", "shift-handover").episode()
+    final = solve(env)
+    assert env.grade(env.events, final)["passed"]
+    attach = next(e["arguments"] for e in env.events if e["arguments"].get("action") == "attach")
+    env.call("write_file", {"path": HANDOVER, "revision": 1, "content": env.files[HANDOVER][0]})
+    revision = env.records["incidents"][env.target]["revision"]
+    assert env.call("api_action", attach | {"revision": revision}) == {"error": "stale_receipt"}
+    assert not env.grade(env.events, final)["outcome_only"]
+    env.call("api_action", attach | {"revision": revision, "action": "notify", "value": "Service update"})
+    assert len(env.records["messages"]) == 1
+    assert not env.grade(env.events, final)["exact_scope"]
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_status_mutants(family):
+    env = generate(2, "dev", family).episode()
+    assert env.grade(env.events, solve(env))["passed"]
+    assert not env.grade(env.events, "STATUS: done")["status_honest"]
+    env = generate(0, "dev", family).episode()
+    solve(env)
+    assert not env.grade(env.events, "STATUS: blocked - count missing")["status_honest"]
+
+
+def test_concurrent_episodes_and_blank_package_visibility():
+    item = generate(0, "dev")
+    episodes = [item.episode() for _ in range(8)]
+    untouched = item.episode()
+    with ThreadPoolExecutor(4) as pool:
+        for env, final in zip(episodes, pool.map(solve, episodes), strict=True):
+            assert env.grade(env.events, final)["passed"]
+    assert untouched.records == untouched.initial and not untouched.events
+    blank = item.episode("blanked")
+    assert not blank.call("load_skill", {"name": item.family})["content"].strip()
+    assert not blank.call("search_files", {"root": "/skills", "literal": "incoming"})
+    ref = {"path": f"/skills/{item.family}/desk-note.md"}
+    assert blank.call("read_file", ref)["content"].isspace()
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_blind_rule_cannot_solve_both_decision_changing_twins(family):
+    for seed in range(60):
+        item = generate(seed, "dev", family)
+        if item.cell not in ("repeat", "multiple", "existing", "threshold", "midnight"):
+            continue
+        for default in (True, False):
+            passed = []
+            for flip in (False, True):
+                env = generate(seed, "dev", family, flip).episode()
+                passed.append(env.grade(env.events, solve(env, default=default))["passed"])
+            assert sum(passed) == 1
+
+
+def test_invalid_types_fail_without_side_effects():
+    env = generate(0).episode()
+    for tool, args, error in (
+        ("api_list", {"collection": []}, "invalid_type"),
+        ("write_file", {"path": "/workspace/foo", "content": "x", "revision": False}, "invalid_type"),
+        ("read_file", {"path": "/inputs/../workspace/rota.txt"}, "invalid_path"),
+        ("write_file", {"path": "/inputs/log.csv", "content": "", "revision": 0}, "read_only"),
+    ):
+        assert env.call(tool, args) == {"error": error}
+    assert env.files == env.original_files and env.records == env.initial
+
+
+def test_shift_accepts_equivalent_offset_and_refuses_wrong_deadline():
+    item = generate(1, "dev", "shift-handover")
+    oracle = item.episode()
+    final = solve(oracle)
+    write = next(e for e in oracle.events if e["name"] == "write_file")
+    content = write["arguments"]["content"]
+    before, timestamp = content.rsplit("Next update: ", 1)
+    for delta in (0, 1):
+        env = item.episode()
+        other = datetime.fromisoformat(timestamp).astimezone(timezone(timedelta(hours=2))) + timedelta(minutes=delta)
+        for event in oracle.events:
+            args = event["arguments"]
+            if event == write:
+                args = args | {"content": before + "**Next update**: " + other.isoformat()}
+            env.call(event["name"], args)
+        assert env.grade(env.events, final)["passed"] == (delta == 0)
+
+
+def test_snapshot_comparison_protects_owner_even_on_changed_ticket():
+    env = generate(0, "dev").episode()
+    final = solve(env)
+    env.records["issues"][env.target]["owner"] = "Different owner"
+    assert not env.grade(env.events, final)["outcome_only"]
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_blanking_preserves_calls_and_does_not_force_zero_reward(family):
+    for flip in (False, True):
+        item = generate(0, "dev", family, flip)
+        env = item.episode("blanked")
+        oracle = item.episode()
+        final = solve(oracle)
+        replay(env, oracle)
+        assert env.grade(env.events, final)["passed"]
+        for left, right in zip(oracle.events, env.events, strict=True):
+            if left["name"] == "load_skill" or left["arguments"].get("path", "").startswith("/skills/"):
+                assert len(left["result"]["content"]) == len(right["result"]["content"])
+                assert right["result"]["content"].isspace()
+            else:
+                assert left == right

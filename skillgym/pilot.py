@@ -11,7 +11,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from skillgym import __version__, mcptriggers, realskills
+from skillgym import __version__, desk, mcptriggers, realskills
+from skillgym.desk.policies import solve
 from skillgym.episode import CONDITIONS, Episode
 from skillgym.policies import play
 from skillgym.sopbench import scripted, select
@@ -149,6 +150,8 @@ def rate(count, n):
 
 def summarize(rows):
     n = len(rows)
+    if "outcome_only" in rows[0]:
+        return dict(n=n, **{key: rate(sum(row[key] for row in rows), n) for key in rows[0]})
     metrics = (
         "passed",
         "trigger_correct",
@@ -183,6 +186,17 @@ def summarize(rows):
 
 
 def items(options):
+    if getattr(options, "suite", "synthetic") == "desk":
+        families = options.families
+        for index in range(options.n):
+            yield desk.generate(
+                options.seed + index // (2 * len(families)),
+                options.split,
+                families[(index // 2) % len(families)],
+                bool(index % 2),
+                allow_test=options.allow_test,
+            )
+        return
     if getattr(options, "suite", "synthetic") == "mcptriggers":
         if options.condition != "shelf":
             raise ValueError("mcptriggers requires --condition shelf")
@@ -255,7 +269,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("base-url", "model", "api-key-file"):
         parser.add_argument("--" + name, required=False)
-    parser.add_argument("--suite", choices=("synthetic", "sopbench", "realskills", "mcptriggers"), default="synthetic")
+    parser.add_argument(
+        "--suite", choices=("synthetic", "desk", "sopbench", "realskills", "mcptriggers"), default="synthetic"
+    )
     parser.add_argument("--mcp-servers-root", type=Path)
     parser.add_argument("--sopbench-root", type=Path)
     parser.add_argument("--split", choices=("train", "dev", "test", "external"))
@@ -265,7 +281,7 @@ def main():
     parser.add_argument("--condition", "--skills-in-context", choices=(*CONDITIONS, "blanked"), default="shelf")
     parser.add_argument("--prompt-arm", choices=("plain", "reminder", "evidence_contract"), default="plain")
     parser.add_argument("--workflow", choices=WORKFLOWS)
-    parser.add_argument("--families", nargs="+", default=list(FAMILIES))
+    parser.add_argument("--families", nargs="+", default=None)
     for name, default in (
         ("seed", 0),
         ("n", 20),
@@ -287,14 +303,18 @@ def main():
         / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
     )
     o = parser.parse_args()
-    o.split = o.split or ("external" if o.suite != "synthetic" else "dev")
-    if (o.split == "external") != (o.suite != "synthetic"):
+    o.split = o.split or ("external" if o.suite not in ("synthetic", "desk") else "dev")
+    if (o.split == "external") != (o.suite not in ("synthetic", "desk")):
         parser.error(f"{o.suite} requires --split external for external suites")
+    available = desk.FAMILIES if o.suite == "desk" else FAMILIES
+    o.families = o.families or available
     o.families = [f for group in o.families for f in group.split(",")]
-    if not set(o.families) <= set(FAMILIES):
-        parser.error(f"unknown family; choose from {FAMILIES}")
-    if o.condition == "blanked" and o.suite != "synthetic":
-        parser.error("blanked requires the synthetic suite")
+    if not set(o.families) <= set(available):
+        parser.error(f"unknown family; choose from {available}")
+    if o.condition == "blanked" and o.suite not in ("synthetic", "desk"):
+        parser.error("blanked requires the synthetic or desk suite")
+    if o.suite == "desk" and (o.prompt_arm != "plain" or o.condition not in ("shelf", "blanked") or o.shelf_size != 4):
+        parser.error("desk uses the plain prompt, four shelf cards, and shelf or blanked conditions")
     if o.split == "test" and not o.allow_test:
         parser.error("test requires --allow-test")
     if min(o.n, o.workers, o.max_turns, o.max_tokens, o.timeout) < 1:
@@ -310,6 +330,10 @@ def main():
         if o.render:
             env = selected[0].episode(o.condition)
             initial_messages = env.messages(o.prompt_arm)
+            if o.suite == "desk":
+                final = solve(env) if o.condition == "shelf" else None
+                print(json.dumps({"messages": initial_messages, "events": env.events, "final": final}, indent=2))  # noqa: T201
+                return
             if o.suite == "mcptriggers":
                 print(json.dumps(initial_messages, indent=2))  # noqa: T201
                 return
@@ -354,6 +378,8 @@ def main():
                 }
             )
     summary = summarize_runs(records)
+    if o.suite == "desk":
+        summary["skillgym_version"] = desk.VERSION
     (o.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 

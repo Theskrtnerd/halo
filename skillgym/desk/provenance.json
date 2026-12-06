@@ -1,0 +1,23 @@
+[
+  {
+    "family": "repeat-reports",
+    "url": "https://github.com/python/devguide/blob/989a3eaf7453607f22362291dcae4695632c4727/triage/triaging.rst",
+    "revision": "989a3eaf7453607f22362291dcae4695632c4727",
+    "licence": "CC0-1.0",
+    "local_changes": "Local signature match, oldest open issue, alternate disposition and fictional tracker."
+  },
+  {
+    "family": "shift-handover",
+    "url": "https://github.com/alphagov/gds-way/blob/7bc40fbfc06a8b07a6fccc2d83a4dc29885b9ac2/source/standards/incident-management.html.md.erb",
+    "revision": "7bc40fbfc06a8b07a6fccc2d83a4dc29885b9ac2",
+    "licence": "Open Government Licence v3.0, Crown copyright",
+    "local_changes": "Local site thresholds, UTC deadlines and attachment receipt."
+  },
+  {
+    "family": "shift-handover",
+    "url": "https://github.com/PagerDuty/incident-response-docs/blob/464fc9d3e47e19e9d8da17cec1a41dc09624e95a/docs/training/scribe.md",
+    "revision": "464fc9d3e47e19e9d8da17cec1a41dc09624e95a",
+    "licence": "Apache-2.0",
+    "local_changes": "Original shift note, fictional event log and duty lead escalation."
+  }
+]

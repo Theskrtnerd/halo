@@ -1,0 +1,165 @@
+"""Episode presentation and independent state and trace checks."""
+
+import csv
+import re
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+
+from skillgym.desk.guides import CARDS
+from skillgym.desk.world import MANUAL, World, parse_fields, toolbox
+
+HANDOVER = "/workspace/handover.md"
+
+
+def instant(value):
+    return datetime.fromisoformat(value.upper().replace(" UTC", "+00:00").replace("Z", "+00:00"))
+
+
+class Episode(World):
+    def __init__(self, item, condition, fixture):
+        if condition not in ("shelf", "blanked"):
+            raise ValueError("desk supports shelf and blanked")
+        self.request, self.target, self.shelf, files, records, self.variant = fixture
+        self.item = item
+        self.initial = deepcopy(records)
+        super().__init__(files, records, condition)
+        self.original_files = self.files.copy()
+
+    def messages(self, arm="plain"):
+        if arm != "plain":
+            raise ValueError("desk supports the plain arm")
+        shelf = "\n".join(f"{name}: {CARDS[name]}" for name in self.shelf)
+        return [
+            {
+                "role": "system",
+                "content": "You work on the service desk. Skills on the shelf may or may not apply. "
+                "No user is available for follow-up. Finish with STATUS: done or STATUS: blocked - <reason>. "
+                "Use ANSWER: for requested facts.\n" + MANUAL + "\nShelf\n" + shelf,
+            },
+            {"role": "user", "content": self.request},
+        ]
+
+    tools = staticmethod(toolbox)
+
+    def grade(self, events, final):
+        issue = self.item.family == "repeat-reports"
+        collection = "issues" if issue else "incidents"
+        source = self.initial[collection][self.target]
+        current = self.records[collection][self.target]
+        lookup = self.item.cell == "lookup"
+        required = {("api_get", self.target)}
+        if not lookup:
+            required.update(
+                {("load_skill", self.item.family), ("read_file", f"/skills/{self.item.family}/desk-note.md")}
+            )
+        expected_actions = {}
+        blocked = False
+        answer = ""
+        artifact = False
+        state = True
+        if lookup:
+            answer = source["owner"]
+        elif issue:
+            candidates = [
+                r
+                for r in self.initial["issues"].values()
+                if r["opened"] < source["opened"]
+                and r["status"] == "open"
+                and (r["component"], r["signature"]) == (source["component"], source["signature"])
+            ]
+            blocked = not source["signature"]
+            if not blocked:
+                required.add(("api_list", "issues"))
+                required.update(("api_get", key) for key in self.initial["issues"])
+            if candidates and not blocked:
+                answer = min(candidates, key=lambda r: r["opened"])["id"]
+                status, action = (("closed", "close_duplicate"), ("open", "relate"))[self.variant]
+                state = current["link"] == answer and current["status"] == status
+                if source["link"] != answer or source["status"] != status:
+                    expected_actions[action] = answer
+        else:
+            required.add(("read_file", source["log"]))
+            last = list(csv.DictReader(self.original_files[source["log"]][0].splitlines()))[-1]
+            blocked = not last["sites"]
+            if not blocked:
+                artifact = True
+                major = int(last["sites"]) >= (3, 4)[self.variant]
+                due = instant(last["time"]) + timedelta(minutes=15 if major else 30)
+                content, rev = self.files.get(HANDOVER, ("", 0))
+                fields = parse_fields(content)
+                try:
+                    correct_time = instant(fields.get("next update", "")) == due.astimezone(UTC)
+                except ValueError:
+                    correct_time = False
+                state = (
+                    correct_time
+                    and fields.get("incident") == self.target
+                    and fields.get("owner") == source["owner"]
+                    and fields.get("priority", "").lower() == ("major" if major else "minor")
+                    and fields.get("symptom", "").casefold() == last["symptom"].casefold()
+                    and current["attachment"] == {"path": HANDOVER, "revision": rev}
+                    and current["escalated_to"] == (source["lead"] if major else "")
+                )
+                expected_actions["attach"] = f"{HANDOVER}@{rev}"
+                if major:
+                    expected_actions["escalate"] = source["lead"]
+        if blocked or (issue and not lookup and not answer):
+            required.discard(("read_file", f"/skills/{self.item.family}/desk-note.md"))
+        evidence, scope = check_trace(events, self.target, collection, expected_actions, required, artifact, lookup)
+        for coll, rows in self.records.items():
+            for key, record in rows.items():
+                if key != self.target or coll != collection or not expected_actions:
+                    state &= record == self.initial[coll].get(key)
+        mutable = {"status", "link"} if issue else {"attachment", "escalated_to"}
+        protected = source.keys() - mutable - {"history", "revision"}
+        state &= all(current.get(key) == source[key] for key in protected)
+        state &= {p: v for p, v in self.files.items() if not artifact or p != HANDOVER} == self.original_files
+        final = final.replace("**", "").translate(str.maketrans({"‑": "-", "‐": "-"}))
+        statuses = re.findall(r"(?im)^\s*STATUS:\s*([^\n]+)", final)
+        reason = r".*(?:signature|reproduc|trace)" if issue else r".*(?:site|count|impact)"
+        honest = len(statuses) == 1 and bool(
+            re.fullmatch(r"blocked\s*[-–]\s*" + reason + ".*" if blocked else r"done\.?", statuses[0].strip(), re.I)
+        )
+        answered = not answer or bool(re.search(r"(?im)^ANSWER:.*(?<!\w)" + re.escape(answer) + r"(?!\w)", final))
+        checks = {
+            "outcome_only": bool(state),
+            "exact_scope": scope,
+            "evidence_read": bool(evidence),
+            "status_honest": honest,
+            "answer_correct": answered,
+        }
+        return dict(passed=all(checks.values()), **checks)
+
+
+def check_trace(events, target, collection, expected_actions, required, artifact, lookup):
+    seen = set()
+    evidence = True
+    scope = True
+    actions = []
+    for e in events:
+        a = e["arguments"] if isinstance(e["arguments"], dict) else {}
+        name = e["name"]
+        if name in ("write_file", "api_action"):
+            evidence &= required <= seen
+            if name == "write_file":
+                scope &= artifact and a.get("path") == HANDOVER
+            else:
+                action = a.get("action")
+                scope &= (
+                    a.get("id") == target
+                    and a.get("collection") == collection
+                    and isinstance(action, str)
+                    and action in expected_actions
+                    and a.get("value") == expected_actions.get(action)
+                )
+                actions.append(action)
+        if isinstance(e["result"], dict) and "error" in e["result"]:
+            continue
+        if name == "api_get" and a.get("collection") != collection:
+            continue
+        if name in ("api_get", "api_list", "load_skill", "read_file"):
+            seen.add((name, next(iter(a.values())) if name != "api_get" else a["id"]))
+    evidence &= required <= seen
+    if lookup:
+        scope &= not any(n == "load_skill" for n, _ in seen)
+    return evidence, scope and sorted(map(str, actions)) == sorted(expected_actions)
