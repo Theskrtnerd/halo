@@ -18,6 +18,34 @@ class ReplayError(ValueError):
     """A logged trajectory disagrees with its reconstructed episode."""
 
 
+def harmony_messages(messages):
+    """Serialize parallel calls in execution order for the single-recipient Harmony template."""
+    turns = iter(messages)
+    for message in turns:
+        calls = message.get("tool_calls")
+        if calls:
+            analysis = message.get("reasoning_content") or message.get("content")
+            for index, call in enumerate(calls):
+                reply = next(turns, {})
+                if reply.get("role") != "tool" or reply.get("tool_call_id") != call["id"]:
+                    raise ValueError("Tool result is missing or out of order")
+                turn = {"role": "assistant", "tool_calls": [call]}
+                if index == 0 and analysis:
+                    turn["content"] = analysis
+                yield turn
+                yield reply
+        elif message["role"] == "assistant":
+            yield {
+                "role": "assistant",
+                "thinking": message.get("reasoning_content") or "",
+                "content": message["content"],
+            }
+        elif message["role"] == "tool":
+            raise ValueError("Orphan tool reply")
+        else:
+            yield message
+
+
 def replay(row):
     match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
     if row.get("suite") == "desk":

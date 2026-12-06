@@ -14,11 +14,13 @@ from skillgym.specs import generate
 from skillgym.workflows import WORKFLOWS, workflow_choices
 
 
-def test_native_round_trip(monkeypatch):
+@pytest.mark.parametrize("key", ["fixture-token", ""])
+def test_native_round_trip(monkeypatch, key):
     item = generate(34, family="no_match")
     calls = []
 
     def respond(req, timeout):
+        assert req.get_header("Authorization") == ("Bearer " + key if key else None)
         assert timeout == 2
         payload = json.loads(req.data)
         assert payload["seed"] == 34
@@ -63,7 +65,7 @@ def test_native_round_trip(monkeypatch):
         empty_turn_nudges=0,
         max_tool_calls=60,
     )
-    row = pilot.run_episode(item, opts, "fixture-token")
+    row = pilot.run_episode(item, opts, key)
     assert row["verdict"]["passed"] and row["token_usage"] == {"total_tokens": 40}
     assert "fixture-token" not in json.dumps(row)
     assert row["termination"] == "stop" and len(calls) == 3

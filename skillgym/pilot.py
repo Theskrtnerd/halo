@@ -36,7 +36,7 @@ def completion(options, key, messages, tools, seed):
     req = Request(
         options.base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+        headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})},
     )
     for attempt in range(4):
         try:
@@ -44,7 +44,9 @@ def completion(options, key, messages, tools, seed):
                 return json.load(response)
         except HTTPError as exc:
             if attempt == 3 or exc.code != 429 and not 500 <= exc.code < 600:
-                body = exc.read().decode(errors="replace").replace(key, "[redacted]")
+                body = exc.read().decode(errors="replace")
+                if key:
+                    body = body.replace(key, "[redacted]")
                 raise RuntimeError(f"HTTP {exc.code} {body}") from None
             time.sleep(2**attempt)
 
@@ -114,7 +116,9 @@ def run_episode(item: PilotItem, options, key):
                 termination = "first_load"
                 break
         except (RuntimeError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-            termination = f"request_error: {exc}".replace(key, "[redacted]")
+            termination = f"request_error: {exc}"
+            if key:
+                termination = termination.replace(key, "[redacted]")
             break
     verdict = env.grade(env.events, final)
     if first_move and termination not in ("first_load", "stop"):
@@ -267,7 +271,10 @@ def summarize_runs(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("base-url", "model", "api-key-file"):
+    auth = parser.add_mutually_exclusive_group()
+    auth.add_argument("--keyless", action="store_true")
+    auth.add_argument("--api-key-file")
+    for name in ("base-url", "model"):
         parser.add_argument("--" + name, required=False)
     parser.add_argument(
         "--suite", choices=("synthetic", "desk", "sopbench", "realskills", "mcptriggers"), default="synthetic"
@@ -359,10 +366,10 @@ def main():
             )
         )
         return
-    if not all((o.api_key_file, o.model, o.base_url)):
-        parser.error("Live runs require --model, --base-url and --api-key-file")
-    key = Path(o.api_key_file).read_text().strip()
-    if not key:
+    if not all((o.keyless or o.api_key_file, o.model, o.base_url)):
+        parser.error("Live runs require --model, --base-url and --api-key-file or --keyless")
+    key = Path(o.api_key_file).read_text().strip() if o.api_key_file else ""
+    if o.api_key_file and not key:
         parser.error("empty API key file")
     o.out.mkdir(parents=True, exist_ok=True)
     records = []
