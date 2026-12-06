@@ -64,6 +64,13 @@ def groups():
     return {"train": desk.TRAIN_FAMILIES, "held_out": tuple(f for f in desk.FAMILIES if f not in desk.TRAIN_FAMILIES)}
 
 
+def bootstrap(diffs):
+    rng = random.Random(7300)
+    draws = [mean(rng.choices(diffs, k=len(diffs))) for _ in range(5000)]
+    cuts = quantiles(draws, n=40, method="inclusive")
+    return {"delta_pp": mean(diffs), "interval95_pp": [cuts[0], cuts[-1]]}
+
+
 def compare(run, base):
     first, second = (read_slice(path, "shelf", 12) for path in (base, run))
     result = {}
@@ -77,10 +84,29 @@ def compare(run, base):
             )
             for s in range(5100, 5112)
         ]
-        rng = random.Random(7300)
-        draws = [mean(rng.choices(diffs, k=len(diffs))) for _ in range(5000)]
-        cuts = quantiles(draws, n=40, method="inclusive")
-        result[group] = {"delta_pp": mean(diffs), "interval95_pp": [cuts[0], cuts[-1]]}
+        result[group] = bootstrap(diffs)
+    # The v4 mix has unequal seed-cluster sizes. Resample the numerator and denominator together.
+    v4 = []
+    for directory in (base, run):
+        rows = [json.loads(line) for line in (directory / "mix/episodes.jsonl").open()]
+        v4.append({(r["seed"], r["item_id"]): int(r["verdict"]["passed"]) for r in rows})
+    before, after = v4
+    if before.keys() != after.keys() or len(before) != 112:
+        raise ValueError("Unpaired v4 mix")
+    seeds = sorted({s for s, _ in before})
+    clusters = [
+        (sum(after[k] - before[k] for k in before if k[0] == s), sum(k[0] == s for k in before)) for s in seeds
+    ]
+    rng = random.Random(7300)
+    changes = []
+    for _ in range(5000):
+        gains, counts = zip(*rng.choices(clusters, k=len(clusters)), strict=True)
+        changes.append(100 * sum(gains) / sum(counts))
+    cuts = quantiles(changes, n=40, method="inclusive")
+    result["v4"] = {
+        "delta_pp": 100 * (sum(after.values()) - sum(before.values())) / len(before),
+        "interval95_pp": [cuts[0], cuts[-1]],
+    }
     return result
 
 
