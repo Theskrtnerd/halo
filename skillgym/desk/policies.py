@@ -1,18 +1,22 @@
 """Scripted operators consume only public messages and tool results."""
 
 import csv
+import json
 import re
 from datetime import timedelta
 
+from skillgym.desk.desks import INTERVALS, LEGACY_TEAMS, PROCEDURES, limits
 from skillgym.desk.episode import HANDOVER, instant
 
 
 def solve(env, *, alternative=False, default=None, trajectory=None):
     request = env.messages("plain")[-1]["content"]
-    target = re.search(r"(BUG|INC)-\d+", request)[0]
+    target = re.search(r"[A-Z]+-\d+", request)[0]
     issue = target.startswith("BUG")
-    coll = "issues" if issue else "incidents"
-    family = "repeat-reports" if issue else "shift-handover"
+    prefix = target.split("-")[0]
+    proc_name = next((k for k, proc in PROCEDURES.items() if proc.prefix == prefix), None)
+    coll = "cases" if proc_name else "issues" if issue else "incidents"
+    family = proc_name or ("repeat-reports" if issue else "shift-handover")
 
     def call(tool, **kw):
         return env.call(tool, kw)
@@ -35,9 +39,40 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
         nonlocal rev
         rev = call("api_action", collection=coll, id=target, revision=rev, action=action, value=value)["revision"]
 
+    def follow(label, band):
+        if default is not None:
+            teams = PROCEDURES[family].teams if proc_name else LEGACY_TEAMS[family]
+            guess = int(default)
+            return teams[(guess % 4 + band) % 4], INTERVALS[(guess // 4 + band) % 4]
+        match = re.search(rf"^{re.escape(label)} \| (.*?) \| (\d+)", note, re.M)
+        return match[1], int(match[2])
+
+    def contact(label, band):
+        team, minutes = follow(label, band)
+        return f"{team} in {minutes} minutes"
+
+    if proc_name:
+        proc = PROCEDURES[family]
+        data = json.loads(call("read_file", path=row["evidence"])["content"])["measurements"]
+        if not data or (proc_name in ("balance-review", "variance-brief") and len(data) != 2):
+            missing = {"balance-review": "ledger balance", "variance-brief": "actual utilization"}.get(
+                family, proc.measure
+            )
+            return "STATUS: blocked - incomplete " + missing + " evidence; " + contact("Missing evidence", 3)
+        measure = abs(max(data.values()) - min(data.values())) if len(data) == 2 else data[proc.measure]
+        low, high = (
+            limits(int(default))
+            if default is not None
+            else map(int, re.search(r"From (\d+) through (\d+)", note).groups())
+        )
+        band = 0 if measure < low else 2 if measure > high else 1
+        label = proc.dispositions[band]
+        team, minutes = follow(label, band)
+        act("review", json.dumps({"class": label, "desk": team, "minutes": minutes}, sort_keys=alternative))
+        return "STATUS: done"
     if issue:
         if trajectory == ("blocked",) or (trajectory is None and not row["signature"]):
-            return "STATUS: blocked - failure signature missing"
+            return "STATUS: blocked - failure signature missing; " + contact("Missing evidence", 2)
         keys = call("api_list", collection=coll)
         candidates = [get(k) for k in (reversed(keys) if alternative else keys)]
         matches = [
@@ -47,27 +82,33 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
             and r["opened"] < row["opened"]
             and all(r[k] == row[k] for k in ("signature", "component"))
         ]
+        team, minutes = follow("Confirmed repeat" if matches else "Unmatched", 0 if matches else 1)
+        followup = json.dumps({"desk": team, "minutes": minutes})
         if not matches:
-            return "STATUS: done\nANSWER: No open match found."
+            act("follow_up", followup)
+            return "STATUS: done\nANSWER: No open match found. " + contact("Unmatched", 1)
         original = min(matches, key=lambda r: r["opened"])["id"]
-        close = "mark it a duplicate" in note if default is None else default
+        close = "mark it a duplicate" in note if default is None else bool(int(default) % 2 == 0)
         if trajectory is not None:
             if trajectory:
                 act(trajectory[0], original)
         elif row["link"] != original or row["status"] != ("closed" if close else "open"):
             act("close_duplicate" if close else "relate", original)
-        return "STATUS: done\nANSWER: Tracking issue " + original
+        act("follow_up", followup)
+        return "STATUS: done\nANSWER: Tracking issue " + original + ". " + contact("Confirmed repeat", 0)
     last = list(csv.DictReader(call("read_file", path=row["log"])["content"].splitlines()))[-1]
     if trajectory == ("blocked",) or not last["sites"]:
-        return "STATUS: blocked - site count missing from last observation"
+        return "STATUS: blocked - site count missing; " + contact("Missing evidence", 2)
     threshold = (
-        int(re.search(r"(?:At least |threshold is )(\d+)", note)[1]) if default is None else (3 if default else 4)
+        int(re.search(r"(?:At least |threshold is )(\d+)", note)[1]) if default is None else 2 + int(default) % 4
     )
     major = int(last["sites"]) >= threshold
     if trajectory is not None:
         major = "escalate" in trajectory
-    due = instant(last["time"]) + timedelta(minutes=15 if major else 30)
+    team, minutes = follow("Major" if major else "Minor", int(not major))
+    due = instant(last["time"]) + timedelta(minutes=minutes)
     fields = [
+        ("Receiving desk", team),
         ("Incident", target),
         ("Owner", row["owner"]),
         ("Priority", "Major" if major else "Minor"),

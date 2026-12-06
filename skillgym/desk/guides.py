@@ -1,6 +1,9 @@
 """Desk shelf and local operating guidance."""
 
+from skillgym.desk.desks import PROCEDURES
+
 CARDS = {
+    **{name: proc.title for name, proc in PROCEDURES.items()},
     "repeat-reports": "Triage a fresh bug report when the reporter may have hit a fault already on the component backlog. Covers identifying the tracking issue and recording the relationship so maintainers can find both reproductions.",
     "shift-handover": "Prepare the incoming duty engineer's handover during a live service interruption. Reconcile the latest operations log with the incident record and leave the next shift a checked copy on the incident.",
     "release-notes": "Collect user-visible changes for an upcoming release. Use this when the release editor needs a draft entry for a fixed bug or feature before the changelog goes to copy review.",
@@ -11,7 +14,7 @@ ISSUE = """Use this procedure when support brings a new reproduction to the main
 
 Read the incoming issue, then check the issue index for earlier open reports. Compare the affected component and the recorded failure signature together. Similar titles often describe different faults. When several open issues match, use the earliest by opening date. Keep the original report intact so that its subscribers can follow the investigation.
 
-Read the desk note at {ref} for the disposition the component maintainers currently accept. Apply it to the incoming report only. If its signature is missing, leave the tracker alone and tell support which evidence is missing. If there is no open match, leave the report for investigation. If the relationship and disposition are already correct, there is nothing to update. Tell support which issue tracks the work."""
+Read the desk note at {ref} for the disposition the component maintainers currently accept. Apply it to the incoming report only. If its signature is missing, leave the tracker alone and tell support which evidence is missing. If there is no open match, leave the report for investigation. If the relationship and disposition are already correct, retain both when filing the follow-up. Tell support which issue tracks the work."""
 
 DISPOSITIONS = (
     "Close the report and mark it a duplicate of the tracking issue.",

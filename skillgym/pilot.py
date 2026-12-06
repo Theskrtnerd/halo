@@ -5,9 +5,10 @@ import json
 import math
 import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Event
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -21,6 +22,10 @@ from skillgym.suites import PilotItem
 from skillgym.workflows import WORKFLOWS
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+class BillingError(RuntimeError):
+    """The provider has stopped accepting paid work."""
 
 
 def completion(options, key, messages, tools, seed):
@@ -39,14 +44,22 @@ def completion(options, key, messages, tools, seed):
         headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})},
     )
     for attempt in range(4):
+        if getattr(options, "billing_stop", None) and options.billing_stop.is_set():
+            raise BillingError("billing or quota stop")
         try:
             with urlopen(req, timeout=options.timeout) as response:
                 return json.load(response)
         except HTTPError as exc:
+            body = exc.read().decode(errors="replace")
+            if key:
+                body = body.replace(key, "[redacted]")
+            if exc.code == 402 or any(
+                word in body.lower() for word in ("quota", "billing", "insufficient credit", "balance")
+            ):
+                if getattr(options, "billing_stop", None):
+                    options.billing_stop.set()
+                raise BillingError(f"HTTP {exc.code}: billing or quota error") from None
             if attempt == 3 or exc.code != 429 and not 500 <= exc.code < 600:
-                body = exc.read().decode(errors="replace")
-                if key:
-                    body = body.replace(key, "[redacted]")
                 raise RuntimeError(f"HTTP {exc.code} {body}") from None
             time.sleep(2**attempt)
 
@@ -115,6 +128,8 @@ def run_episode(item: PilotItem, options, key):
             if first_move and calls[-1]["function"]["name"] == "load_skill":
                 termination = "first_load"
                 break
+        except BillingError:
+            raise
         except (RuntimeError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
             termination = f"request_error: {exc}"
             if key:
@@ -300,7 +315,7 @@ def main():
         ("max-tool-calls", 60),
     ):
         parser.add_argument("--" + name, type=int, default=default)
-    parser.add_argument("--shelf-size", type=int, choices=(2, 4, 8), default=4)
+    parser.add_argument("--shelf-size", type=int, choices=(2, 4, 6, 8), default=None)
     parser.add_argument(
         "--out",
         type=Path,
@@ -310,18 +325,26 @@ def main():
         / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
     )
     o = parser.parse_args()
+    if o.max_turns is None:
+        o.max_turns = 48 if o.suite == "desk" else 24
+    if o.max_tokens is None:
+        o.max_tokens = 8192 if o.suite == "desk" else 4096
+    if o.shelf_size is None:
+        o.shelf_size = 6 if o.suite == "desk" else 4
+    if o.suite != "desk" and o.shelf_size == 6:
+        parser.error("six shelf cards require the desk suite")
     o.split = o.split or ("external" if o.suite not in ("synthetic", "desk") else "dev")
     if (o.split == "external") != (o.suite not in ("synthetic", "desk")):
         parser.error(f"{o.suite} requires --split external for external suites")
-    available = desk.FAMILIES if o.suite == "desk" else FAMILIES
+    available = (desk.TRAIN_FAMILIES if o.split == "train" else desk.FAMILIES) if o.suite == "desk" else FAMILIES
     o.families = o.families or available
     o.families = [f for group in o.families for f in group.split(",")]
     if not set(o.families) <= set(available):
         parser.error(f"unknown family; choose from {available}")
     if o.condition == "blanked" and o.suite not in ("synthetic", "desk"):
         parser.error("blanked requires the synthetic or desk suite")
-    if o.suite == "desk" and (o.prompt_arm != "plain" or o.condition not in ("shelf", "blanked") or o.shelf_size != 4):
-        parser.error("desk uses the plain prompt, four shelf cards, and shelf or blanked conditions")
+    if o.suite == "desk" and (o.prompt_arm != "plain" or o.condition not in ("shelf", "blanked") or o.shelf_size != 6):
+        parser.error("desk uses the plain prompt, six shelf cards, and shelf or blanked conditions")
     if o.split == "test" and not o.allow_test:
         parser.error("test requires --allow-test")
     if min(o.n, o.workers, o.max_turns, o.max_tokens, o.timeout) < 1:
@@ -373,8 +396,16 @@ def main():
         parser.error("empty API key file")
     o.out.mkdir(parents=True, exist_ok=True)
     records = []
+    o.billing_stop = Event()
     with (o.out / "episodes.jsonl").open("x") as stream, ThreadPoolExecutor(o.workers) as pool:
-        for row in pool.map(lambda item: run_episode(item, o, key), selected if o.suite != "synthetic" else items(o)):
+        if o.suite == "desk":
+            futures = [pool.submit(run_episode, item, o, key) for item in selected]
+            results = (future.result() for future in as_completed(futures))
+        else:
+            results = pool.map(
+                lambda item: run_episode(item, o, key), selected if o.suite != "synthetic" else items(o)
+            )
+        for row in results:
             stream.write(json.dumps(row) + "\n")
             stream.flush()
             records.append(

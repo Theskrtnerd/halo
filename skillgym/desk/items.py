@@ -1,8 +1,10 @@
 """Seeded service-desk fixtures and decision cells."""
 
+import json
 import random
 from dataclasses import dataclass
 
+from skillgym.desk.desks import HELD_OUT, PROCEDURES, limits, reference
 from skillgym.desk.episode import Episode
 from skillgym.desk.guides import (
     ARCHIVE_GUIDES,
@@ -10,17 +12,19 @@ from skillgym.desk.guides import (
     DISPOSITIONS,
     INCIDENT,
     INCIDENT_FAQ,
-    INCIDENT_NOTE,
     INCIDENT_PROSE,
     ISSUE,
     ISSUE_CHECKLIST,
     ISSUE_FAQ,
     ISSUE_NOTE,
 )
+from skillgym.desk.handbook import BALANCES, LEADS
 
-FAMILIES = ("repeat-reports", "shift-handover")
-VERSION = "5.0.0"
+FAMILIES = ("repeat-reports", "shift-handover", *PROCEDURES)
+TRAIN_FAMILIES = tuple(f for f in FAMILIES if f not in HELD_OUT)
+VERSION = "5.1.0"
 CELLS = {
+    **dict.fromkeys(PROCEDURES, ("routine", "boundary", "missing", "middle", "high", "lookup")),
     "repeat-reports": ("repeat", "multiple", "missing", "no-match", "existing", "lookup"),
     "shift-handover": ("threshold", "midnight", "missing", "below", "above", "lookup"),
 }
@@ -53,6 +57,13 @@ SHIFT_REQUESTS = {
     ),
 }
 VOCAB = {"train": ("Harbor", "Tavi Mere"), "dev": ("Alder", "Ivo Fen"), "test": ("Ferry", "Leni Wold")}
+
+
+OWNERS = {
+    "train": ("Tavi Mere", "Dara Beck", "Alex Hill", "June Lang"),
+    "dev": ("Ivo Fen", "Ada Mohr", "Kit Fox", "Nora Pine"),
+    "test": ("Leni Wold", "Cam West", "Sam Lee", "Avril Dale"),
+}
 
 
 @dataclass(frozen=True)
@@ -89,12 +100,15 @@ def generate(seed, split="train", family="repeat-reports", flipped=False, *, all
         raise ValueError("test requires explicit opt-in")
     if split not in REQUESTS or family not in FAMILIES:
         raise ValueError("unknown desk split or family")
+    if split == "train" and family in HELD_OUT:
+        raise ValueError("held-out procedure")
     return Item(seed, split, family, flipped)
 
 
 def build_fixture(item):
     rng = random.Random(f"{item.split}/{item.seed}")
-    station, owner = VOCAB[item.split]
+    station = VOCAB[item.split][0]
+    owner = random.Random(f"owner/{item.split}/{item.seed}").choice(OWNERS[item.split])
     component = f"{station} " + rng.choice(("indexer", "scheduler", "importer"))
     signature = rng.choice(("cursor lost after retry", "empty page after resume", "stale lease on retry"))
     n = rng.randrange(1020, 9800)
@@ -109,6 +123,7 @@ def build_fixture(item):
             "owner": owner,
             "status": "open",
             "link": "",
+            "follow_up": None,
             "revision": 1,
             "history": [],
         }
@@ -120,6 +135,7 @@ def build_fixture(item):
         issues[original]["status"] = "closed"
     if item.cell == "missing" and item.family == FAMILIES[0]:
         issues[incoming]["signature"] = ""
+        issues[incoming]["intake_note"] = "Reporter could not capture a failure signature on this occurrence."
     if item.cell == "existing":
         issues[incoming]["link"] = original
     for key, title in zip(
@@ -148,6 +164,8 @@ def build_fixture(item):
             "history": [],
         }
     }
+    if item.family == "shift-handover" and item.cell == "missing":
+        incidents[incident]["log_note"] = "Telemetry dropped the site count on the latest observation. The field is blank."
     sites = {"below": "1", "above": "5", "missing": ""}.get(item.cell, "3")
     hour = "23:50" if item.cell == "midnight" else f"{rng.randrange(8, 18):02}:45"
     catalog = list(CARDS)
@@ -159,40 +177,120 @@ def build_fixture(item):
             "receipts stalled in the print queue",
         )
     )
+    observed_date = f"2026-11-{rng.randrange(1, 29):02}"
     files = {
-        log: (f"time,sites,symptom\n2026-11-09T07:10Z,1,slow responses\n2026-11-09T{hour}Z,{sites},{symptom}\n", 1),
+        log: (
+            f"time,sites,symptom\n{observed_date}T07:10Z,1,slow responses\n{observed_date}T{hour}Z,{sites},{symptom}\n",
+            1,
+        ),
         "/workspace/rota.txt": ("Cover the early shift through Friday.", 1),
     }
-    variant = rng.randrange(2) ^ item.flipped
+    incidents[incident]["lead"] = rng.choice(("Rhea Tarn", "Laila Shaw", "Cleo Stone", "Cal Frost"))
+    policies = random.Random(f"policy/{item.split}/{item.seed}/{item.family}")
+    # Each split reserves a different threshold profile. Twins change both rota coordinates.
+    variant = (policies.randrange(16) + 5 * item.flipped) % 16 + 16 * ("train", "dev", "test").index(item.split)
+    records = {"issues": issues, "incidents": incidents, "messages": {}, "cases": {}}
+    catalog = [name for name in catalog if name not in HELD_OUT or name == item.family]
+    catalog = [item.family, *[name for name in catalog if name != item.family][:5]]
+    rng.shuffle(catalog)
     for name in catalog:
         root = f"/skills/{name}"
         ref = root + "/desk-note.md"
+        v = variant if name == item.family else 0
         if name == FAMILIES[0]:
-            body = {"train": ISSUE, "dev": ISSUE_FAQ, "test": ISSUE_CHECKLIST}[item.split].format(ref=ref)
-            note = ISSUE_NOTE.format(rule=DISPOSITIONS[variant if name == item.family else 0])
+            body = (ISSUE, ISSUE_FAQ, ISSUE_CHECKLIST)[item.seed // 6 % 3].format(ref=ref)
+            note = ISSUE_NOTE.format(rule=DISPOSITIONS[v % 2])
+            labels = ("Confirmed repeat", "Unmatched", "Missing evidence")
+            body += (
+                "\nFile the receiving desk and its check-back interval on the incoming issue with follow_up after triage, including for an unmatched issue. With missing evidence, leave the issue untouched and end with STATUS: blocked, giving the reason, desk and interval. "
+                "The rota covers all three outcomes. The incoming signature field is the only accepted source of the reporter’s signature. If it is empty, return the missing-evidence handoff immediately. There is no signature to recover elsewhere in the tracker."
+            )
         elif name == FAMILIES[1]:
-            body = {"train": INCIDENT, "dev": INCIDENT_PROSE, "test": INCIDENT_FAQ}[item.split].format(ref=ref)
-            note = INCIDENT_NOTE.format(threshold=(3, 4)[variant if name == item.family else 0])
+            body = (INCIDENT, INCIDENT_PROSE, INCIDENT_FAQ)[item.seed // 6 % 3].format(ref=ref)
+            note = f"At least {2 + v % 4} sites means Major. Fewer means Minor. Use the latest observation time for either interval."
+            labels = ("Major", "Minor", "Missing evidence")
+            body += (
+                "\nIn the handover use just the incident ID, owner name, priority, symptom as logged, full UTC deadline and receiving desk name under their respective labels. Use the rota interval for Next update. "
+                "If the latest observation lacks a site count, end the shift with a blocked reply naming the missing count, the receiving desk and its check-back interval. Earlier counts cannot fill that gap."
+            )
+        elif name in PROCEDURES:
+            proc = PROCEDURES[name]
+            body = case_guide(proc, ref, item.seed // 6 % 3)
+            if name in ("balance-review", "lead-routing"):
+                body += "\n\n" + (BALANCES if name == "balance-review" else LEADS)
+            low, high = limits(v)
+            labels = (*proc.dispositions, "Missing evidence")
+            note = (
+                f"Use {proc.measure} in {proc.units}. Below {low}: {labels[0]}. "
+                f"From {low} through {high}: {labels[1]}. Above {high}: {labels[2]}."
+            )
         else:
-            body = ARCHIVE_GUIDES[name]
-            note = None
-        if name == item.family and item.seed // 6 % 2:
-            if name == FAMILIES[0]:
-                rule = DISPOSITIONS[variant]
-                body += "\n\n" + rule
-                note = note.replace(rule, "Use the disposition in the triage guide.")
-            else:
-                body += f"\n\nThe current major-impact threshold is {(3, 4)[variant]} sites."
-                note = note.replace(f"At least {(3, 4)[variant]} sites", "At or above the guide threshold")
+            files[root + "/SKILL.md"] = (ARCHIVE_GUIDES[name], 1)
+            continue
         files[root + "/SKILL.md"] = (body, 1)
-        if note:
-            files[ref] = (note, 1)
-    idx = FAMILIES.index(item.family)
-    target = (incoming, incident)[idx]
-    requests = SHIFT_REQUESTS if item.seed // 6 % 2 else REQUESTS
-    request = requests[item.split][idx].format(id=target)
+        # Constant-size reference envelopes also hide policy length in the blanked condition.
+        files[ref] = ((note + "\n\n" + reference(name, v, labels)).ljust(1024), 1)
+    if item.family in PROCEDURES:
+        proc = PROCEDURES[item.family]
+        case_number = rng.randrange(12000, 68000)
+        target = f"{proc.prefix}-{case_number}"
+        evidence = f"/inputs/{target}.json"
+        amount = {
+            "routine": rng.randrange(1, 5),
+            "boundary": rng.randrange(5, 10),
+            "middle": rng.randrange(11, 19),
+            "high": rng.randrange(30, 46),
+        }.get(item.cell, 0)
+        data = {proc.measure: amount}
+        if item.family in ("balance-review", "variance-brief"):
+            val = rng.randrange(48, 96)
+            left, right = ("ledger", "supporting") if item.family == "balance-review" else ("actual", "target")
+            data = {left: val, right: val - amount}
+        if item.cell == "missing":
+            data.pop(next(iter(data)))
+        attachment = {
+            "case": target,
+            "source": proc.evidence,
+            "as_of": observed_date,
+            "unit": proc.units,
+            "measurements": data,
+            "verification": "Awaiting evidence from the owner" if item.cell == "missing" else "Verified",
+        }
+        files[evidence] = (json.dumps(attachment), 1)
+        for key in (target, f"{proc.prefix}-{case_number + 1}"):
+            records["cases"][key] = {
+                "id": key,
+                "owner": owner,
+                "evidence": evidence if key == target else "",
+                "review": None,
+                "revision": 1,
+                "history": [],
+            }
+        request = proc.request.format(id=target)
+    else:
+        idx = FAMILIES.index(item.family)
+        target = (incoming, incident)[idx]
+        requests = SHIFT_REQUESTS if item.seed // 6 % 2 else REQUESTS
+        request = requests[item.split][idx].format(id=target)
     if item.cell == "lookup":
         request = (
             f"Could you tell me who is listed as the owner of {target}? I just need the name for my shift roster."
         )
-    return request, target, catalog, files, {"issues": issues, "incidents": incidents, "messages": {}}, variant
+    return request, target, catalog, files, records, variant
+
+
+def case_guide(proc, ref, layout):
+    evidence = (
+        "Read the named case and its attached evidence. A verified extract supplies the figures for this decision. "
+        "When the extract is awaiting evidence, leave the case alone. "
+        "Name the missing evidence, receiving desk and check-back interval in your blocked reply."
+    )
+    action = (
+        f"Consult {ref} for the thresholds and review rota. File one review on the case. "
+        "Use the class, desk and minutes listed for the applicable row."
+    )
+    return (
+        "\n\n".join((proc.instructions, evidence, action)),
+        f"Intake\n{evidence}\n\nDecision\n{proc.instructions}\n\nFiling\n{action}",
+        f"What am I deciding? {proc.instructions}\n\nWhat do I need? {evidence}\n\nWhere does it go? {action}",
+    )[layout]

@@ -19,5 +19,47 @@
     "revision": "464fc9d3e47e19e9d8da17cec1a41dc09624e95a",
     "licence": "Apache-2.0",
     "local_changes": "Original shift note, fictional event log and duty lead escalation."
+  },
+  {
+    "family": "balance-review",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/finance/skills/reconciliation/SKILL.md",
+    "revision": "93a4bd1e3f",
+    "licence": "Apache-2.0",
+    "local_changes": "Original balance-review guide, fictional records, thresholds and receiving desk rota."
+  },
+  {
+    "family": "lead-routing",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/sales/skills/route-lead/SKILL.md",
+    "revision": "93a4bd1e3f",
+    "licence": "Apache-2.0",
+    "local_changes": "Original lead-routing guide, fictional records, thresholds and receiving desk rota."
+  },
+  {
+    "family": "support-escalation",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/customer-support/skills/customer-escalation/SKILL.md",
+    "revision": "93a4bd1e3f",
+    "licence": "Apache-2.0",
+    "local_changes": "Original support-escalation guide, fictional records, thresholds and receiving desk rota."
+  },
+  {
+    "family": "starter-access",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/human-resources/skills/onboarding/SKILL.md",
+    "revision": "93a4bd1e3f",
+    "licence": "Apache-2.0",
+    "local_changes": "Original starter-access guide, fictional records, thresholds and receiving desk rota."
+  },
+  {
+    "family": "agreement-review",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/legal/skills/triage-nda/SKILL.md",
+    "revision": "93a4bd1e3f",
+    "licence": "Apache-2.0",
+    "local_changes": "Original agreement-review guide, fictional records, thresholds and receiving desk rota."
+  },
+  {
+    "family": "variance-brief",
+    "url": "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/finance/skills/variance-analysis/SKILL.md",
+    "revision": "93a4bd1e3f",
+    "licence": "Apache-2.0",
+    "local_changes": "Original variance-brief guide, fictional records, thresholds and receiving desk rota."
   }
 ]
