@@ -55,7 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--train-per-family", type=int, default=128)
-    parser.add_argument("--dev-per-family", type=int, default=16)
+    parser.add_argument("--dev-per-family", type=int, default=2 * len(workflows.WORKFLOWS))
     parser.add_argument("--workflow-count", type=int)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
