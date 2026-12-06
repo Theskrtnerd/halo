@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from skillgym.export import export
+from skillgym.export import export, harmony_messages
 from skillgym.policies import play
 from skillgym.specs import generate
 
@@ -130,3 +130,19 @@ def test_replay_accepts_plain_document_text(tmp_path):
     reply = row["messages"][3]
     reply["content"] = json.loads(reply["content"])
     assert export([write_run(tmp_path / "teacher", [row])], tmp_path / "out")["kept"] == 1
+
+
+def test_harmony_serializes_tool_rounds_and_retains_reasoning():
+    first, second = [{"id": name} for name in ("a", "b")]
+    replies = [{"role": "tool", "tool_call_id": call["id"], "content": "ok"} for call in (first, second)]
+    turn = {"role": "assistant", "tool_calls": [first, second], "reasoning_content": "plan"}
+    final = {"role": "assistant", "tool_calls": [], "content": "done", "reasoning_content": "checked"}
+    assert list(harmony_messages([turn, *replies, final])) == [
+        {"role": "assistant", "tool_calls": [first], "content": "plan"},
+        replies[0],
+        {"role": "assistant", "tool_calls": [second]},
+        replies[1],
+        {"role": "assistant", "thinking": "checked", "content": "done"},
+    ]
+    with pytest.raises(ValueError, match="out of order"):
+        list(harmony_messages([turn, *reversed(replies)]))
