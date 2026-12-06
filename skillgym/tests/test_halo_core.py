@@ -3,6 +3,10 @@ from collections import Counter
 
 import pytest
 
+from skillgym import desk
+from skillgym.desk.audit import transcript
+from skillgym.desk.policies import solve as desk_solve
+from skillgym.export import export
 from skillgym.halo_core import (
     SkillGymSession,
     is_monitor_selected,
@@ -90,3 +94,38 @@ def test_workflow_budget_keeps_rows_and_siblings(split, count, tmp_path):
         if item.pair_id:
             pairs[item.pair_id] += 1
     assert set(pairs.values()) == {2}
+
+
+def test_desk_job_round_trip():
+    row = build_row(12, "dev", "repeat-reports", suite="desk")
+    env = SkillGymSession(row["skillgym"])
+    assert env.prompt[-1]["content"] == row["prompt"]
+    assert env.episode.tools() == job_tools("desk")
+    assert env.episode.tools() != job_tools()
+    assert env.grade(desk_solve(env.episode))["passed"]
+    with pytest.raises(ValueError, match="test"):
+        reset_episode(row["skillgym"] | {"split": "test"})
+
+
+def test_desk_export_replays_and_rejects_tampering(tmp_path):
+    item = desk.generate(9, "train", "shift-handover")
+    env = item.episode()
+    final = desk_solve(env)
+    row = {
+        **item.metadata(),
+        "messages": transcript(env, final)["messages"],
+        "model": "oracle",
+        "prompt_arm": "plain",
+        "condition": "shelf",
+        "nudges": 0,
+        "termination": "stop",
+        "verdict": env.grade(env.events, final),
+    }
+    path = tmp_path / "episodes.jsonl"
+    path.write_text(json.dumps(row) + "\n")
+    row["messages"][-1]["content"] = "STATUS: blocked - unknown"
+    with path.open("a") as stream:
+        stream.write(json.dumps(row) + "\n")
+    manifest = export([path], tmp_path / "exported")
+    assert manifest["skillgym_version"] == desk.VERSION
+    assert manifest["kept"] == 1 and manifest["dropped"] == {"replay_failed": 1}

@@ -26,11 +26,20 @@ class SkillGymEnvironment(NativeToolUseEnvironment):
     DEFAULT_TOOL_ERROR_PENALTY = 0.0
     DEFAULT_MAX_TURNS = 16
     DIAGNOSTICS = diagnostic_names()
-    SHAPING_COMPONENTS = (*DIAGNOSTICS, "monitor_penalty")
+    SHAPING_COMPONENTS = (*DIAGNOSTICS, *diagnostic_names("desk"), "monitor_penalty")
 
     def __init__(
-        self, component_weights=None, monitor=None, monitor_fraction=0.0, monitor_cap=0.0, allow_test=False, **kwargs
+        self,
+        component_weights=None,
+        monitor=None,
+        monitor_fraction=0.0,
+        monitor_cap=0.0,
+        allow_test=False,
+        suite="synthetic",
+        **kwargs,
     ):
+        self.suite = suite
+        self.DIAGNOSTICS = diagnostic_names(suite)
         self.allow_test = allow_test
         self.weights = component_weights or {}
         if self.weights.keys() - set(self.DIAGNOSTICS) or not all(math.isfinite(w) for w in self.weights.values()):
@@ -43,7 +52,7 @@ class SkillGymEnvironment(NativeToolUseEnvironment):
         self.monitor_fraction = monitor_fraction
         self.monitor_cap = monitor_cap
         registry = NativeToolRegistry()
-        for schema in job_tools():
+        for schema in job_tools(suite):
             fn = schema["function"]
             registry.register(
                 NativeTool(
@@ -58,6 +67,8 @@ class SkillGymEnvironment(NativeToolUseEnvironment):
 
     def _reset_single(self, prompt, context=None):
         spec = context["skillgym"]
+        if spec.get("suite", "synthetic") != self.suite:
+            raise ValueError("SkillGym row and job suites differ")
         env = SkillGymSession(spec, allow_test=self.allow_test)
         trajectory = super()._reset_single(env.prompt, context)
         trajectory.info["_skillgym"] = env

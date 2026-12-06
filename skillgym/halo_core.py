@@ -6,12 +6,16 @@ import json
 import math
 from dataclasses import replace
 
-from skillgym import __version__, episode
+from skillgym import __version__, desk, episode
 from skillgym.domains import DOMAINS
 from skillgym.specs import generate
 
 
-def job_tools():
+def job_tools(suite="synthetic"):
+    if suite == "desk":
+        return desk.toolbox()
+    if suite != "synthetic":
+        raise ValueError("Unknown SkillGym suite")
     if hasattr(episode, "toolbox"):
         return episode.toolbox()
     # The v2 schema reads only the domain vocabulary. Instantiate it for each
@@ -27,12 +31,21 @@ def job_tools():
     return list(by_name.values())
 
 
-def diagnostic_names():
+def diagnostic_names(suite="synthetic"):
+    if suite == "desk":
+        verdict = desk.generate(0).episode().grade([], "")
+        return tuple(key for key in verdict if key != "passed")
     episode = generate(0, split="train").episode("shelf")
     return tuple(key for key in episode.grade([], "") if key != "passed")
 
 
 def reset_episode(spec, *, allow_test=False):
+    if spec.get("suite") == "desk":
+        if spec["generator_version"] != desk.VERSION:
+            raise ValueError("Incompatible desk generator version")
+        return desk.generate(
+            spec["seed"], spec["split"], spec["family"], spec["flipped"], allow_test=allow_test
+        ).episode(spec["condition"])
     if spec["generator_version"] != __version__:
         raise ValueError(
             f"SkillGym generator version {spec['generator_version']} differs from installed {__version__}"

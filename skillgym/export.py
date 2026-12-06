@@ -10,7 +10,7 @@ from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from skillgym import __version__
+from skillgym import __version__, desk
 from skillgym.specs import generate
 
 
@@ -20,9 +20,12 @@ class ReplayError(ValueError):
 
 def replay(row):
     match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
-    if not match or not row["item_id"].startswith("v4-"):
+    if row.get("suite") == "desk":
+        item = desk.generate(row["seed"], "train", row["family"], row["flipped"])
+    elif not match or not row["item_id"].startswith("v4-"):
         raise ReplayError("item_mismatch")
-    item = generate(row["seed"], "train", row["family"], int(match[1]), match[2] == "-b", workflow=row["workflow"])
+    else:
+        item = generate(row["seed"], "train", row["family"], int(match[1]), match[2] == "-b", workflow=row["workflow"])
     metadata = item.metadata()
     if any(row[k] != v for k, v in json.loads(json.dumps(metadata)).items()):
         raise ReplayError("item_mismatch")
@@ -86,11 +89,14 @@ def export(runs, out, prefer=(), max_per_family=None, skip_non_train=False):
     selected = {}
     dropped = Counter()
     total = 0
+    suites = set()
     for path in paths:
         with path.open() as stream:
             for line_number, line in enumerate(stream, 1):
                 row = json.loads(line)
                 total += 1
+                if row["split"] == "train":
+                    suites.add(row.get("suite", "synthetic"))
                 if row["split"] != "train":
                     if not skip_non_train or row["split"] not in ("dev", "test", "external"):
                         raise ValueError(f"{path.name}:{line_number}: unexpected split {row['split']!r}")
@@ -117,6 +123,8 @@ def export(runs, out, prefer=(), max_per_family=None, skip_non_train=False):
                             continue
                     selected[key] = (rank, sample)
 
+    if len(suites) > 1:
+        raise ValueError("Mixed suites require separate exports")
     balance = {key: Counter() for key in ("family", "domain", "rule_shape", "teacher")}
     kept = []
     for _, sample in selected.values():
@@ -128,7 +136,7 @@ def export(runs, out, prefer=(), max_per_family=None, skip_non_train=False):
         balance["rule_shape"].update(sample["rule_shapes"])
         kept.append(sample)
     manifest = {
-        "skillgym_version": __version__,
+        "skillgym_version": desk.VERSION if suites == {"desk"} else __version__,
         "source_runs": [p.resolve().parent.name if p.name == "episodes.jsonl" else p.name for p in paths],
         "input": total,
         "kept": len(kept),

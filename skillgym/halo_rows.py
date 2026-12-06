@@ -5,11 +5,28 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from skillgym import __version__, workflows
+from skillgym import __version__, desk, workflows
 from skillgym.specs import FAMILIES, generate
 
 
-def build_row(seed, split, family, shelf_size=4, flipped=False, condition="shelf", *, allow_test=False, workflow=None):
+def build_row(
+    seed,
+    split,
+    family,
+    shelf_size=4,
+    flipped=False,
+    condition="shelf",
+    *,
+    allow_test=False,
+    workflow=None,
+    suite="synthetic",
+):
+    if suite == "desk":
+        item = desk.generate(seed, split, family, flipped, allow_test=allow_test)
+        spec = dict(**item.metadata(), generator_version=desk.VERSION, condition=condition)
+        return {"id": spec["item_id"], "family": family, "prompt": item.episode(condition).request, "skillgym": spec}
+    if suite != "synthetic":
+        raise ValueError("Unknown SkillGym suite")
     item = generate(seed, split, family, shelf_size, flipped, allow_test=allow_test, workflow=workflow)
     episode = item.episode(condition)
     metadata = item.metadata() if callable(item.metadata) else item.metadata
@@ -31,9 +48,20 @@ def build_row(seed, split, family, shelf_size=4, flipped=False, condition="shelf
     }
 
 
-def write_split(path, split, per_family, *, allow_test=False, workflow_count=None):
+def write_split(path, split, per_family, *, allow_test=False, workflow_count=None, suite="synthetic"):
     if per_family < 1:
         raise ValueError("per_family must be positive")
+    if suite == "desk":
+        if workflow_count is not None:
+            raise ValueError("workflow-count is for the synthetic suite")
+        with path.open("x") as stream:
+            for index in range(per_family):
+                for family in desk.FAMILIES:
+                    row = build_row(
+                        index // 2, split, family, flipped=bool(index % 2), allow_test=allow_test, suite=suite
+                    )
+                    stream.write(json.dumps(row) + "\n")
+        return
     choices = workflows.workflow_choices(split)
     if workflow_count is not None:
         if split != "train" or not 1 <= workflow_count <= len(choices):
@@ -53,6 +81,7 @@ def write_split(path, split, per_family, *, allow_test=False, workflow_count=Non
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=("desk", "synthetic"), default="synthetic")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--train-per-family", type=int, default=128)
     parser.add_argument("--dev-per-family", type=int, default=2 * len(workflows.DEFAULT_WORKFLOWS))
@@ -64,8 +93,10 @@ def main():
     with TemporaryDirectory(dir=args.out.parent) as tmp:
         stage = Path(tmp) / "rows"
         stage.mkdir()
-        write_split(stage / "train.jsonl", "train", args.train_per_family, workflow_count=args.workflow_count)
-        write_split(stage / "dev.jsonl", "dev", args.dev_per_family)
+        write_split(
+            stage / "train.jsonl", "train", args.train_per_family, workflow_count=args.workflow_count, suite=args.suite
+        )
+        write_split(stage / "dev.jsonl", "dev", args.dev_per_family, suite=args.suite)
         stage.replace(args.out)
 
 
