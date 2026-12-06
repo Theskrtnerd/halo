@@ -2,6 +2,8 @@
 
 import json
 import os
+import shutil
+import struct
 import subprocess
 import time
 from pathlib import Path
@@ -28,13 +30,57 @@ if modal.is_local():
         image = image.add_local_dir(root / folder, "/checkout/" + folder, ignore=["**/__pycache__/**"])
 
 
+def neutral_base(model):
+    """Copy only shards with sinks and replace their exact tensor payloads at the stored dtype."""
+    import torch  # noqa: PLC0415 (serving image only)
+    from safetensors import safe_open  # noqa: PLC0415 (serving image only)
+
+    patched = Path("/tmp/neutral-base")
+    patched.mkdir()
+    count = 0
+    for path in model.iterdir():
+        dest = patched / path.name
+        if path.suffix != ".safetensors":
+            dest.symlink_to(path)
+            continue
+        with safe_open(path, framework="pt") as tensors:
+            tensor_names = tensors.keys()
+            keys = [key for key in tensor_names if key.endswith(".sinks")]
+            if not keys:
+                dest.symlink_to(path)
+                continue
+            shutil.copyfile(path, dest)
+            with dest.open("r+b") as file:
+                size = struct.unpack("<Q", file.read(8))[0]
+                header = json.loads(file.read(size))
+                for key in keys:
+                    tensor = tensors.get_tensor(key)
+                    start, end = header[key]["data_offsets"]
+                    data = torch.full_like(tensor, torch.finfo(tensor.dtype).min).view(torch.uint8).numpy().tobytes()
+                    if len(data) != end - start:
+                        raise ValueError(f"Sink byte count mismatch for {key}")
+                    file.seek(8 + size + start)
+                    file.write(data)
+                    count += 1
+    if count != 24:
+        raise ValueError(f"Expected 24 attention sinks, found {count}")
+    return patched
+
+
 @app.function(
-    image=image, gpu="H100", volumes={str(store): volume}, timeout=7200, max_containers=1, scaledown_window=2
+    image=image, gpu="H100", volumes={str(store): volume}, timeout=1200, max_containers=1, scaledown_window=2
 )
-def evaluate(tuned: bool):
+def evaluate(tuned: bool, control: str = "", recipe: str = "", seed: int = 7300, blanked: bool = False):
     os.chdir("/checkout")
     name = "sft" if tuned else "base"
     model = store / "merged" if tuned else Path((store / "base_path").read_text())
+    if recipe:
+        name = f"{recipe}-{seed}"
+        model = store / "diagnosis" / name / "merged"
+    if control:
+        name = control
+    if control == "neutral":
+        model = neutral_base(model)
     template = "/checkout/jinja-templates/gpt-oss/gpt-oss-harmony.jinja"
     args = [
         "vllm",
@@ -75,7 +121,9 @@ def evaluate(tuned: bool):
         else:
             raise TimeoutError("vLLM startup exceeded 15 minutes")
         cases = [("mix", 112, []), ("handoff", 48, ["--workflow", "handoff"]), ("desk", 48, ["--suite", "desk"])]
-        if tuned:
+        if control == "neutral":
+            cases = [case for case in cases if case[0] != "handoff"]
+        if tuned or blanked:
             cases.append(("blanked", 112, []))
         for case, count, flags in cases:
             dest = store / "pilot" / name / case
@@ -125,5 +173,5 @@ def evaluate(tuned: bool):
 
 
 @app.local_entrypoint()
-def main(tuned: bool = False):
-    evaluate.remote(tuned)
+def main(tuned: bool = False, control: str = "", recipe: str = "", seed: int = 7300, blanked: bool = False):
+    evaluate.remote(tuned, control, recipe, seed, blanked)

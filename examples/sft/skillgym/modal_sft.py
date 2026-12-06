@@ -87,15 +87,17 @@ def prepare():
 
 
 @app.function(
-    image=image, gpu="H100", volumes={str(STORE): volume}, timeout=10800, max_containers=1, scaledown_window=2
+    image=image, gpu="H100", volumes={str(STORE): volume}, timeout=3300, max_containers=1, scaledown_window=2
 )
-def train(smoke: bool):
+def train(smoke: bool, recipe: str = "", seed: int = 7300):
     import yaml  # noqa: PLC0415 (Halo image only)
     from huggingface_hub import snapshot_download  # noqa: PLC0415 (Halo image only)
 
     os.chdir("/checkout")
     config = yaml.safe_load(Path("examples/sft/skillgym/sft.yaml").read_text())
     output = STORE / ("smoke" if smoke else "sft")
+    if recipe:
+        output = STORE / "diagnosis" / f"{recipe}-{seed}" / "adapter"
     if output.exists():
         raise FileExistsError(output)
     config.update(
@@ -123,21 +125,42 @@ def train(smoke: bool):
         output_dir=str(output),
         seed=7300,
     )
-    (STORE / "base_path").write_text(config["model_name_or_path"])
+    if recipe:
+        dataset = STORE / "diagnosis" / (recipe if recipe in ("mixed", "full") else "turns")
+        config.update(
+            dataset=str(dataset),
+            reset_sinks=False,
+            attn_implementation="eager",
+            seed=seed,
+            max_length=json.loads((dataset / "metadata.json").read_text())["max_length"],
+        )
+        if recipe == "wide":
+            config.update(
+                lora_r=32,
+                lora_alpha=64,
+                lora_target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            )
+        elif recipe in ("low1", "low3"):
+            config.update(num_train_epochs=int(recipe[-1]), learning_rate=2e-5)
+        elif recipe not in ("fixed", "mixed", "full"):
+            raise ValueError(recipe)
+    if not recipe:
+        (STORE / "base_path").write_text(config["model_name_or_path"])
     path = Path("/tmp/skillgym.yaml")
     path.write_text(yaml.safe_dump(config))
     subprocess.run(
         ["torchrun", "--standalone", "--nproc_per_node=1", "scripts/training/sft.py", str(path)],
         check=True,
-        timeout=1500 if smoke else 10500,
+        timeout=3150 if recipe == "full" else 1500,
     )
     volume.commit()
 
 
 @app.function(image=image, volumes={str(STORE): volume}, timeout=1800, memory=32768)
-def merge():
+def merge(recipe: str = "", seed: int = 7300):
     os.chdir("/checkout")
-    (adapter,) = (STORE / "sft").rglob("adapter_model.safetensors")
+    root = STORE / "diagnosis" / f"{recipe}-{seed}" if recipe else STORE
+    (adapter,) = (root / ("adapter" if recipe else "sft")).rglob("adapter_model.safetensors")
     subprocess.run(
         [
             "python",
@@ -146,15 +169,30 @@ def merge():
             "--adapter_dir",
             str(adapter.parent),
             "--output_dir",
-            str(STORE / "merged"),
+            str(root / "merged"),
         ],
         check=True,
     )
     volume.commit()
 
 
+@app.function(image=image, volumes={str(STORE): volume}, timeout=600)
+def prepare_turns(stage: str):
+    os.chdir("/checkout")
+
+    if stage == "mixed":
+        from examples.sft.skillgym.toolace_mix import mix  # noqa: PLC0415 (Halo image only)
+
+        mix(STORE)
+    else:
+        from examples.sft.skillgym.turn_rows import bake  # noqa: PLC0415 (Halo image only)
+
+        bake(STORE, STORE / "diagnosis" / stage, all_turns=stage == "full")
+    volume.commit()
+
+
 @app.local_entrypoint()
-def main(stage: str, teacher_dir: str = ""):
+def main(stage: str, teacher_dir: str = "", recipe: str = "", seed: int = 7300):
     if teacher_dir:
         if stage != "prepare":
             raise ValueError("--teacher-dir belongs to the prepare stage")
@@ -170,9 +208,11 @@ def main(stage: str, teacher_dir: str = ""):
             upload.put_file(source / "manifest.json", "/teacher/manifest.json")
     if stage == "prepare":
         prepare.remote()
+    elif stage in ("turns", "mixed", "full"):
+        prepare_turns.remote(stage)
     elif stage == "merge":
-        merge.remote()
+        merge.remote(recipe, seed)
     elif stage in ("smoke", "train"):
-        train.remote(stage == "smoke")
+        train.remote(stage == "smoke", recipe, seed)
     else:
-        raise ValueError("Choose prepare, smoke, train or merge")
+        raise ValueError("Choose prepare, turns, full, mixed, smoke, train or merge")

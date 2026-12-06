@@ -46,6 +46,42 @@ def harmony_messages(messages):
             yield message
 
 
+def harmony_decisions(messages):
+    """Yield each target with the call/reply history the serving template sees."""
+    history = []
+    for message in harmony_messages(messages):
+        if message["role"] == "assistant":
+            yield history.copy(), message
+        if message.get("tool_calls"):
+            message = {k: v for k, v in message.items() if k != "content"}
+        history.append(message)
+
+
+def harmony_decision(messages, item_id):
+    """Sample a single teacher decision, keeping analysis in its target only."""
+    turns = list(harmony_decisions(messages))
+    if not turns:
+        raise ValueError(f"No teacher decision for {item_id}")
+    choice = int(hashlib.sha256(item_id.encode()).hexdigest(), 16)
+    return turns[choice % len(turns)]
+
+
+def combine_decision_labels(decisions):
+    """Share identical histories while labeling each generated continuation exactly once."""
+    pending_ids, labels = [], []
+    for before, ids in decisions:
+        # A reasoned call loses its analysis in the next request. Start a new row
+        # at that boundary. Identical prefixes can share one causal forward.
+        if before[: len(pending_ids)] != pending_ids:
+            yield {"input_ids": pending_ids, "labels": labels}
+            pending_ids, labels = [], []
+        labels.extend([-100] * (len(before) - len(pending_ids)))
+        labels.extend(ids[len(before) :])
+        pending_ids = ids
+    if pending_ids:
+        yield {"input_ids": pending_ids, "labels": labels}
+
+
 def replay(row):
     match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
     if row.get("suite") == "desk":
