@@ -21,10 +21,11 @@ def episode(seed=19, family="flipped"):
             "type": "function",
             "function": {"name": event["name"], "arguments": json.dumps(event["arguments"])},
         }
+        result = {"error": event["error"]} if event["error"] else event["result"]
         messages.extend(
             [
                 {"role": "assistant", "tool_calls": [call]},
-                {"role": "tool", "tool_call_id": str(i), "content": json.dumps(event["result"])},
+                {"role": "tool", "tool_call_id": str(i), "content": json.dumps(result)},
             ]
         )
     messages.append({"role": "assistant", "content": final})

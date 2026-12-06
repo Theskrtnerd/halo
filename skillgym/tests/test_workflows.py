@@ -8,7 +8,7 @@ import pytest
 from skillgym.episode import CONDITIONS, toolbox
 from skillgym.policies import play
 from skillgym.specs import generate
-from skillgym.workflows import HELD_OUT, WORKFLOWS, WRITES
+from skillgym.workflows import HELD_OUT, WORKFLOWS, WRITES, workflow_choices
 
 
 @pytest.mark.parametrize("workflow", WORKFLOWS[1:])
@@ -59,16 +59,23 @@ def test_worksheet_contract(workflow):
 
 
 def test_workflow_budget_and_toolbox():
-    for k in (1, 2, 4, 5):
+    assert set(WORKFLOWS) - set(workflow_choices("dev")) == {"pagination", "reconciliation"}
+    assert set(workflow_choices("dev")) - set(workflow_choices("train")) == {"handoff"}
+    train = workflow_choices("train")
+    for k in range(1, len(train) + 1):
         seen = set()
         for seed in range(60):
             item = generate(seed, "train", workflow_count=k)
             seen.add(item.metadata()["workflow"])
             for condition in (*CONDITIONS, "blanked"):
                 assert item.episode(condition).tools() == toolbox()
-        assert seen == set(WORKFLOWS[:k])
+        assert seen == set(train[:k])
     with pytest.raises(ValueError, match="unavailable"):
         generate(0, "train", workflow=HELD_OUT)
+    for workflow in train:
+        for seed in range(40):
+            item = generate(seed, "train", workflow=workflow)
+            assert all(skill.workflow in train for skill in item.shelf)
 
 
 def test_restore_after_forbidden_edit():

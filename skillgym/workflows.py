@@ -15,7 +15,8 @@ WORKFLOWS = (
     "pagination",
     "reconciliation",
 )
-HELD_OUT = "reconciliation"
+DEFAULT_WORKFLOWS = ("routing", "batch", "selection", "revision", "publication", "handoff", "recovery")
+HELD_OUT = "handoff"
 READS = {
     "inspect_record",
     "list_rows",
@@ -45,6 +46,11 @@ INTENTS = {
     "reconciliation": ("report the reconciled {r} balance", "the adjusted closing balance for this {r}"),
 }
 REPORTS = {"pagination", "reconciliation"}
+
+
+def workflow_choices(split, *, include_optional=False):
+    choices = WORKFLOWS if include_optional else DEFAULT_WORKFLOWS
+    return tuple(w for w in choices if split != "train" or w != HELD_OUT)
 
 
 def aim(workflow, record):

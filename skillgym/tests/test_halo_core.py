@@ -14,7 +14,7 @@ from skillgym.halo_core import (
 from skillgym.halo_rows import build_row, write_split
 from skillgym.policies import play
 from skillgym.specs import FAMILIES
-from skillgym.workflows import HELD_OUT, WORKFLOWS
+from skillgym.workflows import workflow_choices
 
 
 @pytest.mark.parametrize("family", FAMILIES)
@@ -28,7 +28,8 @@ def test_row_oracle_and_blind(family):
     final = play(oracle)
     for call in oracle.events:
         content, success = env.step(call["name"], call["arguments"])
-        assert success and content == tool_content(call["result"])
+        result = {"error": call["error"]} if call["error"] else call["result"]
+        assert success == (call["error"] is None) and content == tool_content(result)
     assert env.grade(final)["passed"]
     assert sibling.grade(final)["tool_calls"] == 0
     assert all(tool in job_tools() for tool in oracle.tools())
@@ -72,12 +73,13 @@ def test_test_rows_require_eval_opt_in_and_public_toolbox_wins(monkeypatch):
     assert job_tools() == expected
 
 
-@pytest.mark.parametrize(("split", "budget", "count"), [("train", 16, None), ("train", 16, 2), ("dev", 18, None)])
-def test_workflow_budget_keeps_rows_and_siblings(split, budget, count, tmp_path):
+@pytest.mark.parametrize(("split", "count"), [("train", None), ("train", 2), ("dev", None)])
+def test_workflow_budget_keeps_rows_and_siblings(split, count, tmp_path):
+    workflows = workflow_choices(split)[:count]
+    budget = 2 * len(workflows)
     path = tmp_path / split
     write_split(path, split, budget, workflow_count=count)
     rows = [json.loads(line) for line in path.read_text().splitlines()]
-    workflows = [w for w in WORKFLOWS if split == "dev" or w != HELD_OUT][:count]
     assert len(rows) == len({r["id"] for r in rows}) == budget * len(FAMILIES)
     counts = Counter((r["skillgym"]["workflow"], r["family"]) for r in rows)
     assert counts == {(w, f): budget // len(workflows) for w in workflows for f in FAMILIES}

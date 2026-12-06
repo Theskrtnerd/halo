@@ -34,7 +34,7 @@ def build_row(seed, split, family, shelf_size=4, flipped=False, condition="shelf
 def write_split(path, split, per_family, *, allow_test=False, workflow_count=None):
     if per_family < 1:
         raise ValueError("per_family must be positive")
-    choices = [w for w in workflows.WORKFLOWS if split != "train" or w != workflows.HELD_OUT]
+    choices = workflows.workflow_choices(split)
     if workflow_count is not None:
         if split != "train" or not 1 <= workflow_count <= len(choices):
             raise ValueError("Invalid training workflow count")
@@ -55,7 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--train-per-family", type=int, default=128)
-    parser.add_argument("--dev-per-family", type=int, default=2 * len(workflows.WORKFLOWS))
+    parser.add_argument("--dev-per-family", type=int, default=2 * len(workflows.DEFAULT_WORKFLOWS))
     parser.add_argument("--workflow-count", type=int)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)

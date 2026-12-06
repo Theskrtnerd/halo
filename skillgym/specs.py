@@ -217,21 +217,21 @@ def generate(
     workflow=None,
     workflow_count=None,
 ):
-    """Sample a synthetic item. workflow_count restricts train to a nested prefix of WORKFLOWS.
+    """Sample a synthetic item. workflow_count restricts train to a prefix of the default train mix.
 
     All workflows support the same control families.
     Pass workflow="routing" to use only the original workflow with the fixed toolbox.
     """
     if split == "test" and not allow_test:
         raise ValueError("test requires --allow-test")
-    choices = tuple(w for w in workflows.WORKFLOWS if split != "train" or w != workflows.HELD_OUT)
+    choices = workflows.workflow_choices(split, include_optional=workflow is not None and workflow_count is None)
     if workflow_count is not None:
         if split != "train" or type(workflow_count) is not int or not 1 <= workflow_count <= len(choices):
             raise ValueError("Invalid training workflow count")
         choices = choices[:workflow_count]
     if workflow is None:
         workflow = random.Random(f"workflow/{split}/{seed}").choice(choices)
-    if workflow not in choices:
+    elif workflow not in choices:
         raise ValueError("Workflow unavailable on this split")
     family = family or "applies"
     if (
@@ -268,7 +268,9 @@ def generate(
         skill = replace(
             skill, workflow=workflow, side=rng.randrange(4) ^ (flipped and family == "flipped"), shapes=(workflow,)
         )
-        other = rng.choice([w for w in workflows.WORKFLOWS[1:] if w != workflow and w != workflows.HELD_OUT])
+        # Keep dev distractors fixed when a workflow moves into or out of the train mix.
+        distractors = workflows.workflow_choices("train") if split == "train" else workflows.WORKFLOWS
+        other = rng.choice([w for w in distractors if w not in ("routing", "reconciliation", workflow)])
         near = replace(near, workflow=other, side=rng.randrange(4), shapes=(other,))
     if workflow == "handoff":
         near = replace(near, workflow="completion")
