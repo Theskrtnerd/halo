@@ -1,0 +1,131 @@
+# Deliberation on unseen desk procedures
+
+## Decision
+
+Keep `family11_all_default-7300` at `skillgym-sft-v42:/diagnosis/family11_all_default-7300/merged`. Serve it with the current date-pinned Harmony template, medium effort and the existing text tool and reasoning parsers. Desk scoring used temperature 0, 8,192 completion tokens per turn, 48 turns and the existing two-nudge rule. This serving comparison was measured on the fold checkpoint.
+
+Self-only recovered stock-replenishment from 29 to 41 of 48, a paired +25.0 pp [2.1, 47.9]. Both base repeats passed fewer stock items (38 and 35). The same self-only model dropped repeat-reports from 29 to 9 and starter-access from 48 to 38. The mixed arm's 48/48 on variance-brief offset losses elsewhere. Neither arm met the advancement rule. Folds B/C, the all-decisions arm, the new two-seed final and its external battery were therefore skipped. All-family extract-validation and external transfer of self-distillation remain unmeasured.
+
+The observed suppression of analysis is real. Raising the effort setting left most tuned decisions analysis-free. Replacing training targets restored hundreds to over a thousand analysis tokens per episode, depending on the mixture. This did not preserve trained-family accuracy or improve mean held-out strict accuracy under the tested recipes. These arms change teacher policy, accepted trajectories and family exposure as well as reasoning text, so they cannot attribute the stock improvement or aggregate losses to the analysis channel alone.
+
+The decision also holds using the December 11 default scores on the identical items. Self-only changed held-out strict by −7.29 pp [−19.27, +3.65] and trained strict by −19.64 pp [−28.57, −11.61]. Mixed changed held-out strict by −0.52 pp [−7.81, +6.77] and trained strict by −6.85 pp [−10.71, −2.68]. The incumbent merged checkpoint still has nine weight shards totaling 41,829,561,384 bytes on the private Modal volume.
+
+## Fold A training arms
+
+Each checkpoint received 1,040 optimizer steps. Default used its previous training run. All three rows used medium effort. The both-twins, blanked, token and call columns below cover the four held-out families.
+
+| Arm | Trained % | Held-out % | Paired held-out Δ pp [95%] | Trained Δ pp [95%] | Both twins | Blanked | Tokens | Analysis | Exploratory calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Default | 93.15 | 75.00 | +0.00 [+0.00, +0.00] | +0.00 [+0.00, +0.00] | 52/80 | 0/160 | 277.35 | 0.72 | 5.30 |
+| Self-distilled | 72.02 | 68.23 | -6.77 [-19.27, +4.17] | -21.13 [-30.06, -13.10] | 44/80 | 0/160 | 1352.40 | 1068.78 | 6.26 |
+| Teacher + self-distilled | 84.82 | 75.00 | +0.00 [-7.81, +7.29] | -8.33 [-11.61, -5.06] | 50/80 | 0/160 | 630.60 | 379.01 | 5.27 |
+
+The absolute held-out difference between independent base repeats was 6.25 pp.
+
+Paired behavioral changes against default medium, with seed-cluster bootstrap intervals.
+
+| Arm vs normal default | Completion token Δ | Analysis token Δ | Pre-write call Δ | Both-twins Δ pp |
+|---|---:|---:|---:|---:|
+| defaulta high | +0.76 [-33.49, +29.29] | +2.68 [+0.08, +6.22] | +0.08 [-0.03, +0.22] | -2.50 [-7.50, +2.50] |
+| aself7300 medium | +1075.05 [+916.71, +1220.34] | +1068.05 [+902.83, +1215.14] | +0.96 [+0.62, +1.35] | -10.00 [-26.25, +5.00] |
+| amix7300 medium | +353.26 [+259.42, +465.24] | +378.29 [+284.95, +487.91] | -0.03 [-0.27, +0.24] | -2.50 [-12.50, +7.50] |
+
+| Arm | Trained both twins | Held-out both twins | Trained blanked applicable | Held-out blanked applicable | No-skill |
+|---|---:|---:|---:|---:|---:|
+| Default | 125/140 | 52/80 | 0/280 | 0/160 | 42/48 |
+| Self-distilled | 82/140 | 44/80 | 0/280 | 0/160 | 40/48 |
+| Teacher + self-distilled | 106/140 | 50/80 | 0/280 | 0/160 | 41/48 |
+
+Family-level strict accuracy, 48 dev items per family.
+
+| Family | Fold A | Base 1 | Base 2 | Default | Self | Mixed | Self Δ pp [95%] | Mixed Δ pp [95%] |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| repeat-reports | held out | 9/48 | 9/48 | 29/48 | 9/48 | 22/48 | -41.67 [-60.42, -22.92] | -14.58 [-37.50, +8.33] |
+| shift-handover | trained | 24/48 | 18/48 | 46/48 | 24/48 | 27/48 | -45.83 [-64.58, -27.08] | -39.58 [-54.17, -25.00] |
+| balance-review | trained | 24/48 | 24/48 | 38/48 | 21/48 | 37/48 | -35.42 [-52.08, -18.75] | -2.08 [-16.67, +12.50] |
+| lead-routing | trained | 27/48 | 28/48 | 48/48 | 37/48 | 47/48 | -22.92 [-39.58, -8.33] | -2.08 [-6.25, +0.00] |
+| support-escalation | trained | 21/48 | 21/48 | 48/48 | 31/48 | 41/48 | -35.42 [-54.17, -18.75] | -14.58 [-29.17, -2.08] |
+| starter-access | held out | 34/48 | 31/48 | 48/48 | 38/48 | 47/48 | -20.83 [-37.50, -6.25] | -2.08 [-6.25, +0.00] |
+| agreement-review | trained | 38/48 | 37/48 | 48/48 | 42/48 | 47/48 | -12.50 [-25.00, -2.08] | -2.08 [-6.25, +0.00] |
+| variance-brief | held out | 42/48 | 36/48 | 38/48 | 43/48 | 48/48 | +10.42 [-2.08, +25.00] | +20.83 [+6.25, +37.50] |
+| stock-replenishment | held out | 38/48 | 35/48 | 29/48 | 41/48 | 27/48 | +25.00 [+2.08, +47.92] | -4.17 [-18.75, +10.42] |
+| vendor-renewal | trained | 36/48 | 38/48 | 40/48 | 45/48 | 43/48 | +10.42 [+0.00, +22.92] | +6.25 [-6.25, +20.83] |
+| extract-validation | trained | 36/48 | 35/48 | 45/48 | 42/48 | 43/48 | -6.25 [-22.92, +8.33] | -4.17 [-16.67, +10.42] |
+
+## Selection and implementation
+
+Initial registration before new scores (qualification wording clarified below before either challenger trained). Fold A uses dev seeds 2086200–2086223 with both twins. Select the highest held-out strict family macro among arms with positive lower paired 95% bootstrap bound versus default, improvement exceeding the observed two-base repeat gap, and trained strict no more than 3 pp below default. Resample the 24 seeds retaining all twins and families, 10,000 draws. Ties favor the mixed arm. Folds B/C confirm only. Designate 7300 as final and 7391 as replication. Report inference effort separately. Stock-replenishment is the only held-out Fold A workpaper. Closing most of its deficit means recovering over half its normal-effort gap to contemporary mean base without a trained loss over 3 pp.
+
+## Fold A inference check
+
+The training-date parity probes matched on the running server. A one-token request decoded from vLLM's returned prompt IDs showed medium effort with the option omitted, medium with it explicitly selected, and high with the experimental setting. Both efforts used greedy decoding with an 8,192-token limit on each assistant decision.
+
+Across the 192 held-out shelf episodes, the tuned checkpoint generated 139 analysis tokens at medium effort and 654 at high. Only 2 of 1,466 and 5 of 1,479 assistant turns opened the channel, respectively. Strict passes changed from 144 to 141. Stock-replenishment changed from 29/48 to 30/48. These are raw generated-token counts between Harmony's analysis opening and message terminator. The earlier transcript format omitted the information needed for this count.
+
+## Training protocol
+
+Run base on each Fold A training family and no-skill at temperature zero. Use two nonoverlapping train seed ranges starting at 3110000 and 3120000. Keep successful, unnudged trajectories that independently replay and contain generated analysis. Discard a trajectory that exposes an excluded procedure. The target uses the existing item-ID hash to choose one assistant decision. Earlier analysis is removed by the Harmony converter.
+
+Both candidate arms use two epochs, learning rate 0.0001, rank 32 with alpha 64 on attention and experts, and live frozen sinks. Sampling with replacement within each train family matches the default optimizer budget. Each twin pair stays in one optimizer/validation partition. In the mixture, each desk family with both sources gets half of its draws from each source. The prior teacher corpus supplies v4 families for which there are no base trajectories. The self-only arm reallocates those draws to the available desk families. This comparison changes the decision distribution as well as analysis supervision.
+
+Before either challenger was trained, I corrected the advancement wording above to implement the requested “or” rule. A positive lower bound on the paired 95% interval qualifies on its own. For the alternative repeat-noise route, the held-out gain must exceed the absolute repeat gap by at least one full held-out item (100/192 pp). Both routes require a trained-family loss of at most three points. The report shows both tests. The two base controls gave 123/192 and 111/192 held-out passes, a 6.25 pp repeat difference.
+
+## Same-session shelf controls
+
+| Checkpoint and effort | Trained strict | Held-out strict | Stock strict | Mean completion tokens | Mean analysis tokens | Mean pre-write calls |
+|---|---:|---:|---:|---:|---:|---:|
+| baseone medium | 206/336 | 123/192 | 38/48 | 1909.2 | 1435.28 | 7.70 |
+| basetwo medium | 201/336 | 111/192 | 35/48 | 2045.3 | 1611.65 | 7.66 |
+| defaulta medium | 313/336 | 144/192 | 29/48 | 277.3 | 0.72 | 5.30 |
+| defaulta high | 312/336 | 141/192 | 30/48 | 278.1 | 3.41 | 5.38 |
+
+Token and call means use the four held-out families. The high-minus-medium held-out strict change was −1.56 pp [−4.69, +1.04], within the 6.25 pp base repeat difference. Stock changed by +2.08 pp [−4.17, +8.33], also inside its 6.25 pp repeat difference. Trained strict changed by −0.30 pp [−2.08, +1.49].
+
+Both-twins passes on the 80 applicable held-out pairs were 43 and 33 for the two bases, 52 for the tuned default at medium, and 50 at high. All four passed 0/160 applicable blanked held-out items. The independent base launches timed out after the shelf phase. Their missing blanked and no-skill controls were completed on the two base collection servers in separate dev-only scorer processes. Their no-skill results were 40 and 39 of 48. The tuned checkpoint passed 42/48 at medium and 41/48 at high.
+
+## Rerun commands
+
+Run from the worktree at commit 1aa849c6. The input model and previous merged teacher dataset are the private artifacts named in the December 11 report. The names below refer to the original run. Use unused Modal output directories on replay because trace files use exclusive creation.
+
+```bash
+D="$HOME/projects/halo-competition-runs/train-20261212"
+M="$HOME/.local/bin/modal"
+export PYTHONPATH="$PWD"
+"$M" billing summary
+"$M" run "$D/serve.py" --desk-run defaulta --recipe family11_a_default
+"$M" run "$D/serve.py" --desk-run baseone
+"$M" run "$D/serve.py" --desk-run basetwo
+"$M" run "$D/collect.py" --desk-run batch3110000
+"$M" run "$D/collect.py" --desk-run batch3120000
+python3 "$D/fetch.py" batch3110000 batch3120000
+for arm in self mix; do
+  python3 -m examples.sft.skillgym.distilled_mix --teacher "$D/../train-20261211/dataset/conversations.jsonl" --base-traces "$D"/batch*/accepted.jsonl --dest "$D/deliberation_a_$arm" --fold a --arm "$arm"
+  for stage in bake train merge eval; do python3 "$D/stages.py" "$stage" "$arm"; done
+done
+```
+
+Check task-accounted spend before each stage with `python3 "$D/meter.py"`. The base-control recovery script `recover_controls.py` runs only blanked and no-skill dev scoring on the active base endpoints. For an independent replay, allow 1,800 seconds per base desk score and 2,400 per base function, including model loading. Use the frozen Harmony date and the two token-prefix checks in the serving launcher.
+
+## Accepted base trajectories
+
+| Family | Accepted | Has analysis on hashed target | Decision cells (accepted) |
+|---|---:|---:|---|
+| agreement-review | 268 | 268 | boundary 50, high 50, lookup 55, middle 55, missing 1, routine 57 |
+| balance-review | 165 | 163 | boundary 22, high 16, lookup 64, middle 25, missing 18, routine 20 |
+| extract-validation | 198 | 197 | boundary 27, high 33, lookup 62, middle 27, missing 22, routine 27 |
+| lead-routing | 146 | 143 | boundary 19, high 19, lookup 64, middle 16, missing 3, routine 25 |
+| no-skill | 363 | 363 | area 11, average 10, caption 9, change 11, doubling 10, fraction 10, geometry 11, greeting 7, html 11, invitation 10, join 11, json 11, library 9, list 11, loop 11, markdown 10, minutes 11, perimeter 10, planet 1, question 11, queue 10, read-component 11, read-opened 11, read-signature 11, read-title 11, reminder 7, revision 10, rewrite 11, rhyme 10, sign 11, sorting 10, sql 11, story 11, sum 11, title 10, unit 11 |
+| shift-handover | 104 | 100 | above 3, below 17, lookup 64, midnight 7, missing 3, threshold 10 |
+| support-escalation | 177 | 176 | boundary 22, high 28, lookup 61, middle 40, routine 26 |
+| vendor-renewal | 257 | 254 | boundary 38, high 47, lookup 59, middle 42, missing 26, routine 45 |
+
+1678 unique train items. 1664 hashed targets have analysis.
+
+The self-only bake drew from 1,678 unique trajectories. The mixed bake used 4,224 unique trajectories. Each had 4,156 optimizer and 215 validation rows, the same counts as the previous default. Median/p95/maximum rendered lengths were 949/2,338/3,257 tokens for self-only and 1,077/2,127/3,622 for mixed. Support-escalation had zero accepted missing-evidence items, and agreement-review had one. Passing-only distillation leaves those decision cells poorly represented.
+
+
+## Verification
+
+Modal's hourly billing report attributed $18.6295 in metered use to 13 task apps, including the two timed-out control launches. The workspace app and container inventories showed zero running resources. No other paid API was used. Both train runs finished and both merged checkpoints passed the frozen-date token probes. All shelf and blanked inventories contained the same 528 dev item keys per checkpoint. Each no-skill inventory contained 48 dev items.
+
+The SkillGym suite passed 754 tests. Eleven tests that construct or inspect the test split were deselected. Ruff passed on the changed Python files. Local branch `t3/reasoning-targets-test`, commit `1aa849c6`. Nothing was pushed, published or uploaded to Hugging Face. Implementation agent: OpenAI Codex, GPT-6.2 Astra.

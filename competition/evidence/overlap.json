@@ -1,0 +1,58 @@
+{
+  "training_rows": 5551,
+  "replayed_desk_and_abstention": 3859,
+  "blocks": {
+    "2177400": {
+      "desk-shelf": {
+        "items": 528,
+        "same_item_id": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "same_request": 8,
+        "near_request_including_exact": 448
+      },
+      "desk-blanked": {
+        "items": 528,
+        "same_item_id": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "same_request": 8,
+        "near_request_including_exact": 448
+      },
+      "abstention-shelf": {
+        "items": 48,
+        "same_item_id": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "same_request": 0,
+        "near_request_including_exact": 0
+      }
+    },
+    "39201743": {
+      "desk-shelf": {
+        "items": 528,
+        "same_item_id": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "same_request": 0,
+        "near_request_including_exact": 448
+      },
+      "desk-blanked": {
+        "items": 528,
+        "same_item_id": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "same_request": 0,
+        "near_request_including_exact": 448
+      },
+      "abstention-shelf": {
+        "items": 48,
+        "same_item_id": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "same_request": 0,
+        "near_request_including_exact": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+Within public.ecr.aws/whitecircle/halo:vllm-0.32.0, from the mounted checkout, set MODEL to the downloaded merged checkpoint or the pinned BF16 base directory. Run each on a single H100.
+
+```bash
+sed 's/strftime_now("%Y-%m-%d")/"2026-12-06"/' jinja-templates/gpt-oss/gpt-oss-harmony.jinja > /tmp/skillgym-harmony.jinja
+vllm serve "$MODEL" --host 127.0.0.1 --served-model-name skillgym --max-model-len 32768 --enable-prefix-caching --moe-backend triton --tool-parser-plugin /opt/gpt_oss_text_tool_parser.py --enable-auto-tool-choice --tool-call-parser gpt_oss_text --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template /tmp/skillgym-harmony.jinja
+```
+
+In a second shell at the checkout root run `python3 -m skillgym.desk.score --fresh-seed 2177400 --pairs 24 --workers 48 --reasoning-effort medium`. The client discovers the model through /v1/models on localhost:8000. A different seed block uses the same command with a different --fresh-seed value.

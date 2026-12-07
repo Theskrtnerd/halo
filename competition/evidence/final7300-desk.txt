@@ -1,0 +1,16 @@
+endpoint  dev seed 2177400  family11_all_default-7300
+Family                Strict    Both twins    Outcome    Blanked applicable
+repeat-reports        42/48     15/20         42/48      0/40
+shift-handover        48/48     20/20         48/48      0/40
+balance-review        34/48     13/20         34/48      0/40
+lead-routing          48/48     20/20         48/48      0/40
+support-escalation    48/48     20/20         48/48      0/40
+starter-access        48/48     20/20         48/48      0/40
+agreement-review      48/48     20/20         48/48      0/40
+variance-brief        44/48     18/20         44/48      0/40
+stock-replenishment   48/48     20/20         48/48      0/40
+vendor-renewal        48/48     20/20         48/48      0/40
+extract-validation    42/48     16/20         42/48      0/40
+train strict macro 93.06%
+held_out strict macro 95.83%
+no-skill  45/48

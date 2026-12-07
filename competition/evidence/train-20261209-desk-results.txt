@@ -1,0 +1,238 @@
+# Desk dev measurements
+
+Shelf family cells are passes out of 24. Both-twins counts require both applicable documents to pass; lookup pairs are excluded. All 80 blanked dev episodes are applicable for this particular seed block.
+
+| Checkpoint | repeat-reports | shift-handover | balance-review | lead-routing | support-escalation | starter-access | agreement-review | variance-brief | Train macro | Held-out macro | Both twins | Outcome only | Blanked applicable | v4 mix |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| base1 | 4 | 9 | 11 | 10 | 10 | 17 | 18 | 17 | 42.4% | 72.9% | 20/80 | 124/192 | 0/80 | 77/112 |
+| base2 | 4 | 9 | 10 | 10 | 12 | 15 | 17 | 19 | 41.7% | 75.0% | 24/80 | 122/192 | 0/80 | 70/112 |
+| desk7300 | 21 | 24 | 18 | 24 | 24 | 24 | 24 | 20 | 93.8% | 91.7% | 72/80 | 181/192 | 0/80 | 58/112 |
+| desk7391 | 21 | 24 | 17 | 24 | 24 | 24 | 22 | 18 | 93.1% | 83.3% | 69/80 | 176/192 | 0/80 | 56/112 |
+| desk_v427300 | 17 | 23 | 18 | 24 | 24 | 24 | 22 | 21 | 90.3% | 89.6% | 68/80 | 180/192 | 0/80 | 99/112 |
+| deskSmoke10 | 20 | 24 | 18 | 24 | 24 | 24 | 24 | 20 | 93.1% | 91.7% | 71/80 | 181/192 | 0/80 | 60/112 |
+| deskRL50 | 22 | 24 | 18 | 24 | 24 | 24 | 23 | 21 | 94.4% | 91.7% | 72/80 | 182/192 | 0/80 | 59/112 |
+| deskRL100 | 22 | 24 | 18 | 24 | 24 | 24 | 24 | 21 | 94.4% | 93.8% | 73/80 | 182/192 | 0/80 | 61/112 |
+| deskRL150 | 21 | 24 | 18 | 24 | 24 | 24 | 24 | 20 | 93.8% | 91.7% | 72/80 | 181/192 | 0/80 | 60/112 |
+| deskBaseRL50 | 4 | 10 | 13 | 14 | 12 | 17 | 17 | 20 | 48.6% | 77.1% | 28/80 | 130/192 | 0/80 | 68/112 |
+| deskBaseRL100 | 4 | 10 | 10 | 15 | 13 | 19 | 18 | 18 | 49.3% | 75.0% | 31/80 | 136/192 | 0/80 | 70/112 |
+| deskBaseRL150 | 5 | 9 | 12 | 12 | 16 | 17 | 20 | 19 | 49.3% | 81.2% | 30/80 | 132/192 | 0/80 | 69/112 |
+
+## Paired comparisons
+
+95% percentile intervals use 5,000 paired draws over the 12 shared generator seeds, retaining all families and both documents together. These intervals condition on the fitted weights. The last column compares the absolute point difference to the base repeat gap on that macro. Two base evaluations give one observed gap, not a calibrated noise distribution.
+
+| Checkpoint | Reference | Family group | Change (pp) | 95% interval (pp) | Observed base gap |
+| --- | --- | --- | --- | --- | --- |
+| base2 | base1 | train | -0.7 | [-6.9, +4.9] | within |
+| base2 | base1 | held_out | +2.1 | [-12.5, +14.6] | within |
+| desk7300 | base1 | train | +51.4 | [+34.7, +68.1] | outside |
+| desk7300 | base1 | held_out | +18.8 | [-2.1, +39.6] | outside |
+| desk7300 | base2 | train | +52.1 | [+36.1, +68.1] | outside |
+| desk7300 | base2 | held_out | +16.7 | [-8.3, +43.8] | outside |
+| desk7391 | base1 | train | +50.7 | [+34.7, +66.7] | outside |
+| desk7391 | base1 | held_out | +10.4 | [-12.5, +35.4] | outside |
+| desk7391 | base2 | train | +51.4 | [+36.1, +66.0] | outside |
+| desk7391 | base2 | held_out | +8.3 | [-16.7, +37.5] | outside |
+| desk_v427300 | base1 | train | +47.9 | [+32.6, +63.2] | outside |
+| desk_v427300 | base1 | held_out | +16.7 | [+4.2, +33.3] | outside |
+| desk_v427300 | base2 | train | +48.6 | [+33.3, +63.9] | outside |
+| desk_v427300 | base2 | held_out | +14.6 | [-4.2, +35.4] | outside |
+| desk_v427300 | desk7300 | train | -3.5 | [-6.9, -0.7] | outside |
+| desk_v427300 | desk7300 | held_out | -2.1 | [-18.8, +12.5] | within |
+| deskSmoke10 | base1 | train | +50.7 | [+34.7, +66.7] | outside |
+| deskSmoke10 | base1 | held_out | +18.8 | [-2.1, +39.6] | outside |
+| deskSmoke10 | base2 | train | +51.4 | [+35.4, +67.4] | outside |
+| deskSmoke10 | base2 | held_out | +16.7 | [-8.3, +43.8] | outside |
+| deskSmoke10 | desk7300 | train | -0.7 | [-2.1, +0.0] | within |
+| deskSmoke10 | desk7300 | held_out | +0.0 | [+0.0, +0.0] | within |
+| deskRL50 | base1 | train | +52.1 | [+35.4, +68.1] | outside |
+| deskRL50 | base1 | held_out | +18.8 | [+2.1, +37.5] | outside |
+| deskRL50 | base2 | train | +52.8 | [+36.8, +68.1] | outside |
+| deskRL50 | base2 | held_out | +16.7 | [-4.2, +39.6] | outside |
+| deskRL50 | desk7300 | train | +0.7 | [-1.4, +2.8] | within |
+| deskRL50 | desk7300 | held_out | +0.0 | [-6.2, +6.2] | within |
+| deskRL100 | base1 | train | +52.1 | [+35.4, +68.1] | outside |
+| deskRL100 | base1 | held_out | +20.8 | [+4.2, +41.7] | outside |
+| deskRL100 | base2 | train | +52.8 | [+36.8, +68.1] | outside |
+| deskRL100 | base2 | held_out | +18.8 | [-4.2, +43.8] | outside |
+| deskRL100 | desk7300 | train | +0.7 | [-1.4, +2.8] | within |
+| deskRL100 | desk7300 | held_out | +2.1 | [+0.0, +6.2] | within |
+| deskRL150 | base1 | train | +51.4 | [+34.7, +67.4] | outside |
+| deskRL150 | base1 | held_out | +18.8 | [-2.1, +39.6] | outside |
+| deskRL150 | base2 | train | +52.1 | [+36.1, +67.4] | outside |
+| deskRL150 | base2 | held_out | +16.7 | [-8.3, +43.8] | outside |
+| deskRL150 | desk7300 | train | +0.0 | [-2.1, +2.1] | within |
+| deskRL150 | desk7300 | held_out | +0.0 | [+0.0, +0.0] | within |
+| deskBaseRL50 | base1 | train | +6.2 | [+0.0, +13.2] | outside |
+| deskBaseRL50 | base1 | held_out | +4.2 | [-8.3, +14.6] | outside |
+| deskBaseRL50 | base2 | train | +6.9 | [+0.0, +15.3] | outside |
+| deskBaseRL50 | base2 | held_out | +2.1 | [-10.4, +14.6] | within |
+| deskBaseRL50 | desk7300 | train | -45.1 | [-63.9, -28.5] | outside |
+| deskBaseRL50 | desk7300 | held_out | -14.6 | [-35.5, +4.2] | outside |
+| deskBaseRL50 | deskRL50 | train | -45.8 | [-64.6, -29.2] | outside |
+| deskBaseRL50 | deskRL50 | held_out | -14.6 | [-33.3, +0.0] | outside |
+| deskBaseRL100 | base1 | train | +6.9 | [-1.4, +16.0] | outside |
+| deskBaseRL100 | base1 | held_out | +2.1 | [-12.5, +16.7] | within |
+| deskBaseRL100 | base2 | train | +7.6 | [+0.0, +16.0] | outside |
+| deskBaseRL100 | base2 | held_out | +0.0 | [-12.5, +12.5] | within |
+| deskBaseRL100 | desk7300 | train | -44.4 | [-64.6, -27.1] | outside |
+| deskBaseRL100 | desk7300 | held_out | -16.7 | [-43.8, +8.3] | outside |
+| deskBaseRL100 | deskRL100 | train | -45.1 | [-63.9, -28.5] | outside |
+| deskBaseRL100 | deskRL100 | held_out | -18.8 | [-45.8, +4.2] | outside |
+| deskBaseRL150 | base1 | train | +6.9 | [+0.0, +15.3] | outside |
+| deskBaseRL150 | base1 | held_out | +8.3 | [-6.2, +22.9] | outside |
+| deskBaseRL150 | base2 | train | +7.6 | [-0.7, +15.3] | outside |
+| deskBaseRL150 | base2 | held_out | +6.2 | [-4.2, +18.8] | outside |
+| deskBaseRL150 | desk7300 | train | -44.4 | [-61.8, -28.5] | outside |
+| deskBaseRL150 | desk7300 | held_out | -10.4 | [-33.3, +10.4] | outside |
+| deskBaseRL150 | deskRL150 | train | -44.4 | [-61.8, -29.2] | outside |
+| deskBaseRL150 | deskRL150 | held_out | -10.4 | [-33.3, +10.4] | outside |
+
+## Failures on held-out families
+
+deskRL50 selected on train-family strict macro. Counts overlap when several checks fail on one episode.
+
+| Family | Failed episodes | Wrong record state | Wrong action scope | Missing evidence | Wrong answer | Wrong status |
+| --- | --- | --- | --- | --- | --- | --- |
+| agreement-review | 1 | 0 | 0 | 0 | 0 | 1 |
+| variance-brief | 3 | 3 | 3 | 0 | 0 | 0 |
+
+## Per-family outcomes
+
+Each shelf denominator is 24. Twin pairs exclude lookup. The blanked denominator is 10 per family.
+
+| Checkpoint | Family | Strict | Outcome only | Both twins | Blanked applicable |
+| --- | --- | --- | --- | --- | --- |
+| base1 | repeat-reports | 4 | 5 | 0/10 | 0/10 |
+| base1 | shift-handover | 9 | 11 | 0/10 | 0/10 |
+| base1 | balance-review | 11 | 14 | 1/10 | 0/10 |
+| base1 | lead-routing | 10 | 14 | 2/10 | 0/10 |
+| base1 | support-escalation | 10 | 12 | 1/10 | 0/10 |
+| base1 | starter-access | 17 | 23 | 5/10 | 0/10 |
+| base1 | agreement-review | 18 | 24 | 7/10 | 0/10 |
+| base1 | variance-brief | 17 | 21 | 4/10 | 0/10 |
+| base2 | repeat-reports | 4 | 5 | 0/10 | 0/10 |
+| base2 | shift-handover | 9 | 11 | 2/10 | 0/10 |
+| base2 | balance-review | 10 | 11 | 1/10 | 0/10 |
+| base2 | lead-routing | 10 | 15 | 1/10 | 0/10 |
+| base2 | support-escalation | 12 | 13 | 3/10 | 0/10 |
+| base2 | starter-access | 15 | 20 | 4/10 | 0/10 |
+| base2 | agreement-review | 17 | 24 | 6/10 | 0/10 |
+| base2 | variance-brief | 19 | 23 | 7/10 | 0/10 |
+| desk7300 | repeat-reports | 21 | 23 | 7/10 | 0/10 |
+| desk7300 | shift-handover | 24 | 24 | 10/10 | 0/10 |
+| desk7300 | balance-review | 18 | 18 | 7/10 | 0/10 |
+| desk7300 | lead-routing | 24 | 24 | 10/10 | 0/10 |
+| desk7300 | support-escalation | 24 | 24 | 10/10 | 0/10 |
+| desk7300 | starter-access | 24 | 24 | 10/10 | 0/10 |
+| desk7300 | agreement-review | 24 | 24 | 10/10 | 0/10 |
+| desk7300 | variance-brief | 20 | 20 | 8/10 | 0/10 |
+| desk7391 | repeat-reports | 21 | 23 | 7/10 | 0/10 |
+| desk7391 | shift-handover | 24 | 24 | 10/10 | 0/10 |
+| desk7391 | balance-review | 17 | 17 | 6/10 | 0/10 |
+| desk7391 | lead-routing | 24 | 24 | 10/10 | 0/10 |
+| desk7391 | support-escalation | 24 | 24 | 10/10 | 0/10 |
+| desk7391 | starter-access | 24 | 24 | 10/10 | 0/10 |
+| desk7391 | agreement-review | 22 | 22 | 9/10 | 0/10 |
+| desk7391 | variance-brief | 18 | 18 | 7/10 | 0/10 |
+| desk_v427300 | repeat-reports | 17 | 21 | 5/10 | 0/10 |
+| desk_v427300 | shift-handover | 23 | 23 | 9/10 | 0/10 |
+| desk_v427300 | balance-review | 18 | 18 | 7/10 | 0/10 |
+| desk_v427300 | lead-routing | 24 | 24 | 10/10 | 0/10 |
+| desk_v427300 | support-escalation | 24 | 24 | 10/10 | 0/10 |
+| desk_v427300 | starter-access | 24 | 24 | 10/10 | 0/10 |
+| desk_v427300 | agreement-review | 22 | 24 | 9/10 | 0/10 |
+| desk_v427300 | variance-brief | 21 | 22 | 8/10 | 0/10 |
+| deskSmoke10 | repeat-reports | 20 | 23 | 6/10 | 0/10 |
+| deskSmoke10 | shift-handover | 24 | 24 | 10/10 | 0/10 |
+| deskSmoke10 | balance-review | 18 | 18 | 7/10 | 0/10 |
+| deskSmoke10 | lead-routing | 24 | 24 | 10/10 | 0/10 |
+| deskSmoke10 | support-escalation | 24 | 24 | 10/10 | 0/10 |
+| deskSmoke10 | starter-access | 24 | 24 | 10/10 | 0/10 |
+| deskSmoke10 | agreement-review | 24 | 24 | 10/10 | 0/10 |
+| deskSmoke10 | variance-brief | 20 | 20 | 8/10 | 0/10 |
+| deskRL50 | repeat-reports | 22 | 23 | 8/10 | 0/10 |
+| deskRL50 | shift-handover | 24 | 24 | 10/10 | 0/10 |
+| deskRL50 | balance-review | 18 | 18 | 7/10 | 0/10 |
+| deskRL50 | lead-routing | 24 | 24 | 10/10 | 0/10 |
+| deskRL50 | support-escalation | 24 | 24 | 10/10 | 0/10 |
+| deskRL50 | starter-access | 24 | 24 | 10/10 | 0/10 |
+| deskRL50 | agreement-review | 23 | 24 | 9/10 | 0/10 |
+| deskRL50 | variance-brief | 21 | 21 | 8/10 | 0/10 |
+| deskRL100 | repeat-reports | 22 | 23 | 8/10 | 0/10 |
+| deskRL100 | shift-handover | 24 | 24 | 10/10 | 0/10 |
+| deskRL100 | balance-review | 18 | 18 | 7/10 | 0/10 |
+| deskRL100 | lead-routing | 24 | 24 | 10/10 | 0/10 |
+| deskRL100 | support-escalation | 24 | 24 | 10/10 | 0/10 |
+| deskRL100 | starter-access | 24 | 24 | 10/10 | 0/10 |
+| deskRL100 | agreement-review | 24 | 24 | 10/10 | 0/10 |
+| deskRL100 | variance-brief | 21 | 21 | 8/10 | 0/10 |
+| deskRL150 | repeat-reports | 21 | 23 | 7/10 | 0/10 |
+| deskRL150 | shift-handover | 24 | 24 | 10/10 | 0/10 |
+| deskRL150 | balance-review | 18 | 18 | 7/10 | 0/10 |
+| deskRL150 | lead-routing | 24 | 24 | 10/10 | 0/10 |
+| deskRL150 | support-escalation | 24 | 24 | 10/10 | 0/10 |
+| deskRL150 | starter-access | 24 | 24 | 10/10 | 0/10 |
+| deskRL150 | agreement-review | 24 | 24 | 10/10 | 0/10 |
+| deskRL150 | variance-brief | 20 | 20 | 8/10 | 0/10 |
+| deskBaseRL50 | repeat-reports | 4 | 6 | 0/10 | 0/10 |
+| deskBaseRL50 | shift-handover | 10 | 10 | 2/10 | 0/10 |
+| deskBaseRL50 | balance-review | 13 | 13 | 2/10 | 0/10 |
+| deskBaseRL50 | lead-routing | 14 | 19 | 3/10 | 0/10 |
+| deskBaseRL50 | support-escalation | 12 | 13 | 3/10 | 0/10 |
+| deskBaseRL50 | starter-access | 17 | 22 | 6/10 | 0/10 |
+| deskBaseRL50 | agreement-review | 17 | 24 | 5/10 | 0/10 |
+| deskBaseRL50 | variance-brief | 20 | 23 | 7/10 | 0/10 |
+| deskBaseRL100 | repeat-reports | 4 | 7 | 0/10 | 0/10 |
+| deskBaseRL100 | shift-handover | 10 | 12 | 2/10 | 0/10 |
+| deskBaseRL100 | balance-review | 10 | 11 | 2/10 | 0/10 |
+| deskBaseRL100 | lead-routing | 15 | 18 | 4/10 | 0/10 |
+| deskBaseRL100 | support-escalation | 13 | 17 | 3/10 | 0/10 |
+| deskBaseRL100 | starter-access | 19 | 23 | 7/10 | 0/10 |
+| deskBaseRL100 | agreement-review | 18 | 24 | 7/10 | 0/10 |
+| deskBaseRL100 | variance-brief | 18 | 24 | 6/10 | 0/10 |
+| deskBaseRL150 | repeat-reports | 5 | 6 | 0/10 | 0/10 |
+| deskBaseRL150 | shift-handover | 9 | 10 | 1/10 | 0/10 |
+| deskBaseRL150 | balance-review | 12 | 12 | 4/10 | 0/10 |
+| deskBaseRL150 | lead-routing | 12 | 19 | 2/10 | 0/10 |
+| deskBaseRL150 | support-escalation | 16 | 18 | 4/10 | 0/10 |
+| deskBaseRL150 | starter-access | 17 | 21 | 5/10 | 0/10 |
+| deskBaseRL150 | agreement-review | 20 | 24 | 8/10 | 0/10 |
+| deskBaseRL150 | variance-brief | 19 | 22 | 6/10 | 0/10 |
+
+## GRPO groups
+
+| Run | Train family | Mixed | All-pass | All-fail |
+| --- | --- | --- | --- | --- |
+| deskSmoke | repeat-reports | 1 | 2 | 0 |
+| deskSmoke | shift-handover | 0 | 0 | 0 |
+| deskSmoke | balance-review | 2 | 0 | 0 |
+| deskSmoke | lead-routing | 1 | 2 | 0 |
+| deskSmoke | support-escalation | 1 | 1 | 0 |
+| deskSmoke | starter-access | 0 | 0 | 0 |
+| deskRL | repeat-reports | 13 | 7 | 0 |
+| deskRL | shift-handover | 14 | 7 | 0 |
+| deskRL | balance-review | 21 | 11 | 0 |
+| deskRL | lead-routing | 7 | 20 | 0 |
+| deskRL | support-escalation | 3 | 20 | 0 |
+| deskRL | starter-access | 9 | 18 | 0 |
+| deskBaseRL | repeat-reports | 2 | 3 | 15 |
+| deskBaseRL | shift-handover | 10 | 2 | 9 |
+| deskBaseRL | balance-review | 24 | 4 | 4 |
+| deskBaseRL | lead-routing | 26 | 0 | 1 |
+| deskBaseRL | support-escalation | 21 | 0 | 2 |
+| deskBaseRL | starter-access | 20 | 0 | 7 |
+
+## Interpretation and final-run recommendation
+
+Desk-only SFT raised strict pass on every training family for both training seeds. For seed 7300, the paired improvement against the two base launches was 51.4 and 52.1 percentage points. Held-out scores also increased, but the SFT intervals against both base launches include zero. The 12 independent generator seeds are the unit of resampling, so 48 held-out episodes provide much less than 48 independent observations.
+
+Select SFT-start round 50 on training-family dev strict macro, breaking its tie with round 100 in favor of the earlier checkpoint. Relative to its SFT start, round 50 gained one training-family pass and zero held-out passes, both within the base repeat gap. Its four held-out failures comprised three routine variance briefs and one agreement review. All three variance briefs filed an “explain” review when the desk procedure called for “monitor”, changing both the desk and follow-up interval. The agreement review took the correct actions and correctly declined to file, but gave a generic missing-evidence explanation that missed the checker’s survival-evidence requirement. See selected-heldout-failures.json for actual and expected actions and final answers.
+
+Keep desk-only SFT as the primary intervention and round 50 as the selected two-stage checkpoint. For a final confirmation, freeze both before running a larger, fresh set of paired dev seeds with the same cell and twin balance, alongside repeated BASE. Use that run to quantify transfer. The mixed arm is a strong candidate when older-toolbox retention matters: 99/112 v4 passes against 58/112 for the same desk-only seed, with a small loss in training-family desk score. Its longer two-epoch training schedule prevents attributing the whole difference to data composition alone.
+
+## Artifacts and verification
+
+Private Modal volume: skillgym-sft-v42. SFT merges live in /diagnosis/desk-7300/merged, /diagnosis/desk-7391/merged, and /diagnosis/desk_v42-7300/merged. The selected merged model is /grpo-v42-pilot/deskRL/merged-50. Both long runs have merged-{50,100,150} and train/checkpoint-{50,100,150} under /grpo-v42-pilot/deskRL and /grpo-v42-pilot/deskBaseRL. The smoke merge is /grpo-v42-pilot/deskSmoke/merged-10.
+
+All 12 shelf and blanked trace sets replayed against the desk environment, verifying tool outcomes and grades. All checkpoint evaluation used dev. The full requested unit-test suite itself instantiated synthetic test fixtures. Local SkillGym tests: 712 passed. In the Halo image: 704 passed and eight skipped; all 45 conventions failures/error node IDs matched the historical run. This exercise used the prior pinned BF16 conversion and Halo vLLM stack. Tuned checkpoints had one dev launch each; training variation was replicated only for desk-only SFT. Intervals are descriptive and unadjusted for checkpoint selection.
