@@ -1,0 +1,30 @@
+oracle  dev seed 2177400
+Family                Strict    Both twins    Outcome    Blanked applicable
+repeat-reports        6/6      3/3          6/6       0/6
+shift-handover        6/6      3/3          6/6       0/6
+balance-review        6/6      3/3          6/6       0/6
+lead-routing          6/6      3/3          6/6       0/6
+support-escalation    6/6      3/3          6/6       0/6
+starter-access        6/6      3/3          6/6       1/6
+agreement-review      6/6      3/3          6/6       0/6
+variance-brief        6/6      3/3          6/6       0/6
+stock-replenishment   6/6      3/3          6/6       1/6
+vendor-renewal        6/6      3/3          6/6       0/6
+extract-validation    6/6      3/3          6/6       1/6
+train strict macro 100.00%
+held_out strict macro 100.00%
+blind  dev seed 2177400
+Family                Strict    Both twins    Outcome    Blanked applicable
+repeat-reports        0/6      0/3          2/6       0/6
+shift-handover        0/6      0/3          2/6       0/6
+balance-review        0/6      0/3          2/6       0/6
+lead-routing          0/6      0/3          2/6       0/6
+support-escalation    0/6      0/3          2/6       0/6
+starter-access        1/6      0/3          3/6       1/6
+agreement-review      0/6      0/3          2/6       0/6
+variance-brief        0/6      0/3          2/6       0/6
+stock-replenishment   1/6      0/3          3/6       1/6
+vendor-renewal        0/6      0/3          2/6       0/6
+extract-validation    1/6      0/3          3/6       1/6
+train strict macro 2.78%
+held_out strict macro 6.67%

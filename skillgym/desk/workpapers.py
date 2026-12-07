@@ -64,10 +64,10 @@ WORKPAPERS = {
 }
 
 
-def _measurements(family, amount, day, rng):
+def _measurements(family, amount, day, rng, evaluation):
     if family == "vendor-renewal":
         return [(day + timedelta(days=amount)).isoformat(), day.isoformat()]
-    count = rng.randrange(100, 600)
+    count = rng.randrange(600, 900) if evaluation else rng.randrange(100, 600)
     if family == "stock-replenishment":
         return [count + amount, count]
     rejected = rng.randrange(1, 12)
@@ -102,7 +102,9 @@ def workpaper_extract(item, amount, observed_date, rng):
         (lot, "draft", amount + 7),
         (lot + "B", "signed", amount + 3),
     ):
-        values = dict(zip(proc.inputs, _measurements(item.family, value, day, rng), strict=True))
+        values = dict(
+            zip(proc.inputs, _measurements(item.family, value, day, rng, item.split != "train"), strict=True)
+        )
         if item.cell == "missing" and batch == lot and status == "signed":
             del values[proc.inputs[0]]
         rows.append({"lot": batch, "status": status, "stamp": observed_date + "T23:50Z", "values": values})

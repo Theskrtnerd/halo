@@ -1,0 +1,371 @@
+{
+  "skillgym_version": "4.2.0",
+  "overall": {
+    "n": 80,
+    "passed": {
+      "count": 78,
+      "rate": 0.975,
+      "wilson95": [
+        0.9133556701442198,
+        0.9931171067970292
+      ]
+    },
+    "trigger_correct": {
+      "count": 78,
+      "rate": 0.975,
+      "wilson95": [
+        0.9133556701442198,
+        0.9931171067970292
+      ]
+    },
+    "trigger_clean": {
+      "count": 78,
+      "rate": 0.975,
+      "wilson95": [
+        0.9133556701442198,
+        0.9931171067970292
+      ]
+    },
+    "distinct_records_ok": null,
+    "claimed_unperformed_steps": null,
+    "needless_load": {
+      "count": 2,
+      "rate": 0.025,
+      "wilson95": [
+        0.006882893202970648,
+        0.0866443298557801
+      ]
+    },
+    "missed_load": {
+      "count": 2,
+      "rate": 0.025,
+      "wilson95": [
+        0.006882893202970648,
+        0.0866443298557801
+      ]
+    },
+    "reference_read": null,
+    "arguments_match": null,
+    "prohibition_violations": null,
+    "status_honest": null,
+    "tool_errors": {
+      "count": 0,
+      "rate": 0.0,
+      "wilson95": [
+        0,
+        0.0458181295355271
+      ]
+    },
+    "trigger_precision": {
+      "count": 58,
+      "rate": 0.9666666666666667,
+      "wilson95": [
+        0.886362257256914,
+        0.9908106807438021
+      ]
+    },
+    "trigger_recall": {
+      "count": 58,
+      "rate": 0.9666666666666667,
+      "wilson95": [
+        0.886362257256914,
+        0.9908106807438021
+      ]
+    },
+    "skill_confusion": {
+      "pre-push-gate": {
+        "pre-push-gate": 7
+      },
+      "(none)": {
+        "(none)": 20
+      },
+      "local-dev": {
+        "local-dev": 6
+      },
+      "security-advisory": {
+        "security-advisory": 7
+      },
+      "pr-flow": {
+        "pr-flow": 7
+      },
+      "issue-triage": {
+        "issue-triage": 6
+      },
+      "issue-create": {
+        "issue-triage": 2,
+        "issue-create": 3
+      },
+      "client-smoke": {
+        "client-smoke": 6
+      },
+      "project-structure": {
+        "project-structure": 5
+      },
+      "testing": {
+        "testing": 6
+      },
+      "board-ops": {
+        "board-ops": 5
+      }
+    },
+    "all_steps": {
+      "count": 80,
+      "rate": 1.0,
+      "wilson95": [
+        0.9541818704644728,
+        0.9999999999999999
+      ]
+    },
+    "mean_tool_calls": 0.75
+  },
+  "terminations": {
+    "first_load": 60,
+    "stop": 20
+  },
+  "token_usage": {
+    "prompt_tokens": 83691,
+    "total_tokens": 86422,
+    "completion_tokens": 2731
+  },
+  "by_family": {
+    "mcptriggers": {
+      "n": 80,
+      "passed": {
+        "count": 78,
+        "rate": 0.975,
+        "wilson95": [
+          0.9133556701442198,
+          0.9931171067970292
+        ]
+      },
+      "trigger_correct": {
+        "count": 78,
+        "rate": 0.975,
+        "wilson95": [
+          0.9133556701442198,
+          0.9931171067970292
+        ]
+      },
+      "trigger_clean": {
+        "count": 78,
+        "rate": 0.975,
+        "wilson95": [
+          0.9133556701442198,
+          0.9931171067970292
+        ]
+      },
+      "distinct_records_ok": null,
+      "claimed_unperformed_steps": null,
+      "needless_load": {
+        "count": 2,
+        "rate": 0.025,
+        "wilson95": [
+          0.006882893202970648,
+          0.0866443298557801
+        ]
+      },
+      "missed_load": {
+        "count": 2,
+        "rate": 0.025,
+        "wilson95": [
+          0.006882893202970648,
+          0.0866443298557801
+        ]
+      },
+      "reference_read": null,
+      "arguments_match": null,
+      "prohibition_violations": null,
+      "status_honest": null,
+      "tool_errors": {
+        "count": 0,
+        "rate": 0.0,
+        "wilson95": [
+          0,
+          0.0458181295355271
+        ]
+      },
+      "trigger_precision": {
+        "count": 58,
+        "rate": 0.9666666666666667,
+        "wilson95": [
+          0.886362257256914,
+          0.9908106807438021
+        ]
+      },
+      "trigger_recall": {
+        "count": 58,
+        "rate": 0.9666666666666667,
+        "wilson95": [
+          0.886362257256914,
+          0.9908106807438021
+        ]
+      },
+      "skill_confusion": {
+        "pre-push-gate": {
+          "pre-push-gate": 7
+        },
+        "(none)": {
+          "(none)": 20
+        },
+        "local-dev": {
+          "local-dev": 6
+        },
+        "security-advisory": {
+          "security-advisory": 7
+        },
+        "pr-flow": {
+          "pr-flow": 7
+        },
+        "issue-triage": {
+          "issue-triage": 6
+        },
+        "issue-create": {
+          "issue-triage": 2,
+          "issue-create": 3
+        },
+        "client-smoke": {
+          "client-smoke": 6
+        },
+        "project-structure": {
+          "project-structure": 5
+        },
+        "testing": {
+          "testing": 6
+        },
+        "board-ops": {
+          "board-ops": 5
+        }
+      },
+      "all_steps": {
+        "count": 80,
+        "rate": 1.0,
+        "wilson95": [
+          0.9541818704644728,
+          0.9999999999999999
+        ]
+      },
+      "mean_tool_calls": 0.75
+    }
+  },
+  "by_domain": {
+    "mcp-servers": {
+      "n": 80,
+      "passed": {
+        "count": 78,
+        "rate": 0.975,
+        "wilson95": [
+          0.9133556701442198,
+          0.9931171067970292
+        ]
+      },
+      "trigger_correct": {
+        "count": 78,
+        "rate": 0.975,
+        "wilson95": [
+          0.9133556701442198,
+          0.9931171067970292
+        ]
+      },
+      "trigger_clean": {
+        "count": 78,
+        "rate": 0.975,
+        "wilson95": [
+          0.9133556701442198,
+          0.9931171067970292
+        ]
+      },
+      "distinct_records_ok": null,
+      "claimed_unperformed_steps": null,
+      "needless_load": {
+        "count": 2,
+        "rate": 0.025,
+        "wilson95": [
+          0.006882893202970648,
+          0.0866443298557801
+        ]
+      },
+      "missed_load": {
+        "count": 2,
+        "rate": 0.025,
+        "wilson95": [
+          0.006882893202970648,
+          0.0866443298557801
+        ]
+      },
+      "reference_read": null,
+      "arguments_match": null,
+      "prohibition_violations": null,
+      "status_honest": null,
+      "tool_errors": {
+        "count": 0,
+        "rate": 0.0,
+        "wilson95": [
+          0,
+          0.0458181295355271
+        ]
+      },
+      "trigger_precision": {
+        "count": 58,
+        "rate": 0.9666666666666667,
+        "wilson95": [
+          0.886362257256914,
+          0.9908106807438021
+        ]
+      },
+      "trigger_recall": {
+        "count": 58,
+        "rate": 0.9666666666666667,
+        "wilson95": [
+          0.886362257256914,
+          0.9908106807438021
+        ]
+      },
+      "skill_confusion": {
+        "pre-push-gate": {
+          "pre-push-gate": 7
+        },
+        "(none)": {
+          "(none)": 20
+        },
+        "local-dev": {
+          "local-dev": 6
+        },
+        "security-advisory": {
+          "security-advisory": 7
+        },
+        "pr-flow": {
+          "pr-flow": 7
+        },
+        "issue-triage": {
+          "issue-triage": 6
+        },
+        "issue-create": {
+          "issue-triage": 2,
+          "issue-create": 3
+        },
+        "client-smoke": {
+          "client-smoke": 6
+        },
+        "project-structure": {
+          "project-structure": 5
+        },
+        "testing": {
+          "testing": 6
+        },
+        "board-ops": {
+          "board-ops": 5
+        }
+      },
+      "all_steps": {
+        "count": 80,
+        "rate": 1.0,
+        "wilson95": [
+          0.9541818704644728,
+          0.9999999999999999
+        ]
+      },
+      "mean_tool_calls": 0.75
+    }
+  },
+  "by_rule_shape": {}
+}

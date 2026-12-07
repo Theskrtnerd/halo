@@ -28,10 +28,11 @@ def data_card():
         "desk_teacher_models": ["zai-org/GLM-5.4", "z-ai/glm-5.3", "deepseek/deepseek-v4-pro-0813"],
         "released_row_counts": {"train": None, "dev": None, "test": None},
         "all_family_sft_export": {"optimizer": 5274, "validation": 277, "other_splits": 0},
-        "split_design": "The generator namespaces world seeds and policy profiles by split. "
+        "split_design": "Train, dev and test reserve request wording, world seeds and active policy profiles. Dev and test use evaluation-only routing teams, components, case numbers and amount ranges. Owners are split-specific. "
         "The default train generator excludes five families. The all-family recipe opts into train fixtures for them. "
         "Each cross-validation fold excludes its target procedures. Test generation requires explicit opt-in.",
         "limitations": [
+            "Skill prose, shelf descriptions, tool schemas, workflow semantics and guide layouts are shared across splits. Inactive guide references use the common default policy. Those materials define the task. The text audit compares requests separately from the full opening and starting world.",
             "Synthetic bounded records and nine tools approximate office work. The scores measure these local procedures.",
             "Several families share routing rules and a case-review API. Family transfer can reuse those mechanics.",
             "Twins share a fixture. Report paired outcomes and treat seeds as the sampling units.",

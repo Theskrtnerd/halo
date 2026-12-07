@@ -1,18 +1,20 @@
 # Following service-desk procedures with GPT-OSS
 
-Team lead: @Theskrtnerd. Proposed track: ft-gpt-oss. Public branch pending.
+Team lead: @Theskrtnerd. Track: ft-gpt-oss.
 
 Halo fine-tuned `openai/gpt-oss-20b` on checked teacher conversations. Rank-32 LoRA updated attention and expert projections. The pretrained attention sinks stayed frozen. Each pair of desk cases shares a request and starting records. Changing the procedure changes the action the case requires.
 
-On one H100 with medium reasoning effort and temperature 0, the selected model passed 498/528 shelf episodes. The base passed 324/528 and 317/528 on the same items. The second training seed passed 466/528. The selected model passed both twins in 202/220 applicable pairs. Removing the procedures gave 0/440 applicable passes for every model.
+Across three runs on the same 264 shelf episodes, the base averaged 149 passes and the selected checkpoint averaged 220⅔. The paired gain was +27.15 percentage points (95% interval +15.03 to +42.05). Both models ran on one H100 at medium reasoning effort and temperature zero.
 
-Serve the merged model or the pinned BF16 base using [the recorded settings](evidence/serving.txt), then run this command from the checkout.
+MCP triggers scored 41/80 for base and 78/80 for the selected model. SOPBench shelf scored 14/189 for base and 50/189 for the selected model.
+
+Serve the merged checkpoint or the BF16 base using the [recorded settings](evidence/serving.txt), then run the scorer from the checkout.
 
 ```bash
-python3 -m skillgym.desk.score --fresh-seed 2177400 --pairs 24 --workers 48 --reasoning-effort medium
+python3 -m skillgym.desk.score
 ```
 
-Extract-validation fell below base when its family was held out. Fresh requests share training templates. GRPO after SFT gave no measurable gain. Modal ran training and evaluation. Nebius and OpenRouter supplied teachers and pilots. White Circle credits were unused. The [data card](desk-data-card.json) lists the adapted procedure sources. MCP Servers and SOPBench supplied external evaluations.
+The dev requests use separate wording and fixture values. The selected checkpoint passed 247/264 on these seed IDs in the earlier suite. Its errors on the revised cases included incorrect calculations and reviews filed on owner lookups. Held-out extract-validation regressed in the earlier family folds. Modal ran training and evaluation. Nebius and OpenRouter supplied teachers and pilots. The [data card](desk-data-card.json) identifies the procedure sources. The public branch is pending.
 
 ## Acknowledgment
 

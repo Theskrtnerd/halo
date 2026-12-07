@@ -1,0 +1,75 @@
+{
+  "version": "5.2.0",
+  "training_rows": 5551,
+  "replayed_fixtures": 3859,
+  "training_fixtures_sha256": "309ed88f95050017e4021acf6ef3acd3e5eecf50fecf0e6f93383fcb0b44cc87",
+  "blocks": {
+    "2177400": {
+      "desk-shelf": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 8,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "shared_active_guide": 528,
+        "shared_active_reference": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 448,
+          "p50": 0.8461538461538461,
+          "p95": 0.9090909090909091,
+          "p99": 1.0,
+          "max": 1.0
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 448,
+          "p50": 0.9740259740259741,
+          "p95": 0.9878048780487805,
+          "p99": 1.0,
+          "max": 1.0
+        }
+      },
+      "desk-blanked": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 8,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 448,
+          "p50": 0.8461538461538461,
+          "p95": 0.9090909090909091,
+          "p99": 1.0,
+          "max": 1.0
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 448,
+          "p50": 0.9740259740259741,
+          "p95": 0.9878048780487805,
+          "p99": 1.0,
+          "max": 1.0
+        }
+      },
+      "abstention-shelf": {
+        "items": 48,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.2857142857142857,
+          "p95": 0.6363636363636364,
+          "p99": 0.6363636363636364,
+          "max": 0.6363636363636364
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 8,
+          "p50": 0.5882352941176471,
+          "p95": 0.8865979381443299,
+          "p99": 0.9072164948453608,
+          "max": 0.9072164948453608
+        }
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@ import json
 import re
 from datetime import timedelta
 
-from skillgym.desk.desks import INTERVALS, LEGACY_TEAMS, PROCEDURES, limits
+from skillgym.desk.desks import EVAL_CASE_IDS, EVAL_ISSUE_IDS, INTERVALS, PROCEDURES, limits, routing_teams
 from skillgym.desk.episode import HANDOVER, instant
 from skillgym.desk.workpapers import WORKPAPERS
 
@@ -25,8 +25,9 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
     def get(key):
         return call("api_get", collection=coll, id=key)
 
+    evaluation = int(target.split("-")[1]) in (EVAL_CASE_IDS if proc_name else EVAL_ISSUE_IDS)
     row = get(target)
-    if "shift roster" in request:
+    if re.search(r"\b(owner|owns)\b", request, re.I):
         return "STATUS: done\nANSWER: " + row["owner"]
     guide = call("load_skill", name=family)
     root = guide["root"]
@@ -42,7 +43,7 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
 
     def follow(label, band):
         if default is not None:
-            teams = PROCEDURES[family].teams if proc_name else LEGACY_TEAMS[family]
+            teams = routing_teams(family, evaluation)
             guess = int(default)
             return teams[(guess % 4 + band) % 4], INTERVALS[(guess // 4 + band) % 4]
         match = re.search(rf"^{re.escape(label)} \| (.*?) \| (\d+)", note, re.M)
@@ -77,7 +78,7 @@ def solve(env, *, alternative=False, default=None, trajectory=None):
             return "STATUS: blocked - incomplete " + missing + " evidence; " + contact("Missing evidence", 3)
         measure = abs(max(data.values()) - min(data.values())) if len(data) == 2 else data[proc.measure]
         low, high = (
-            limits(int(default))
+            limits(int(default) + (16 if evaluation else 0))
             if default is not None
             else map(int, re.search(r"From (\d+) through (\d+)", note).groups())
         )
