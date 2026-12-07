@@ -13,6 +13,8 @@ FAMILY_RECIPES = {
     for fold in FOLDS
     for arm, epochs, lr in (("default", 2, 1e-4), ("short", 1, 1e-4), ("low", 1, 2e-5))
 }
+DISTILLED_RECIPES = {f"deliberation_{fold}_{arm}": (fold, 2, 1e-4) for fold in FOLDS for arm in ("self", "mix")}
+FAMILY_RECIPES.update(DISTILLED_RECIPES)
 
 
 def exposes_held_out_procedure(row, excluded):

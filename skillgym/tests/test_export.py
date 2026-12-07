@@ -5,7 +5,14 @@ import json
 
 import pytest
 
-from skillgym.export import combine_decision_labels, dated_harmony_template, export, harmony_decision, harmony_messages
+from skillgym.export import (
+    analysis_tokens,
+    combine_decision_labels,
+    dated_harmony_template,
+    export,
+    harmony_decision,
+    harmony_messages,
+)
 from skillgym.policies import play
 from skillgym.specs import generate
 
@@ -185,3 +192,14 @@ def test_replay_system_date_across_midnight():
     assert dated_harmony_template(template, [probe]) == 'Current date: {{ "2026-12-06" }}'
     with pytest.raises(ValueError):
         dated_harmony_template(template, [probe, {"rendered": "Current date: 2026-12-07"}])
+
+
+def test_analysis_payload_excludes_harmony_headers_and_tool_arguments():
+    opening = [4, 8, 5]
+    for ids, expected in (
+        ([4, 9, 5, 42, 3], []),
+        ([4, 8, 5, 3], []),
+        ([4, 8, 5, 42, 43, 3, 4, 9, 5, 88], [42, 43]),
+        ([4, 8, 5, 42], [42]),
+    ):
+        assert analysis_tokens(ids, opening, {3}) == expected
