@@ -1,0 +1,55 @@
+# Transcript diagnosis
+
+Paired shelf dev episodes from the prior five-model evaluation. Each model has the same 144 items. Both base passes are recorded for every tuned failure in diagnosis-items.csv. Categories assign one primary observable discrepancy per failure.
+
+| Model and family | Failures | Base 1 passed these | Base 2 passed these | a | b | c | d | e | f |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| desk7300 stock-replenishment | 20 | 16 | 12 | 0 | 1 | 15 | 0 | 0 | 4 |
+| desk7300 vendor-renewal | 7 | 6 | 5 | 0 | 0 | 5 | 0 | 2 | 0 |
+| desk7300 extract-validation | 38 | 27 | 32 | 0 | 0 | 31 | 0 | 2 | 5 |
+| candidate7391 stock-replenishment | 30 | 22 | 19 | 0 | 0 | 22 | 0 | 0 | 8 |
+| candidate7391 vendor-renewal | 19 | 12 | 12 | 0 | 0 | 13 | 0 | 0 | 6 |
+| candidate7391 extract-validation | 36 | 25 | 31 | 0 | 0 | 28 | 0 | 0 | 8 |
+
+a = foreign review literal also found in six-family optimizer assistant turns, b = omitted required filing, c = incorrect field, arithmetic, lookup or classification after reading the reference, d = missing or late reference, e = incomplete final blocked explanation, f = other, including filing despite missing evidence. A shared number or desk name available in the current item does not establish carryover. The literal check covers tracker review class, desk and interval.
+
+| Model | Mean exploratory calls before first mutation | Mean read_file before first mutation | Mean completion tokens | Episodes with preserved reasoning_content |
+|---|---:|---:|---:|---:|
+| base1 | 8.05 | 1.97 | 2192.3 | 0 |
+| base2 | 8.62 | 2.23 | 2258.0 | 0 |
+| desk7300 | 4.89 | 1.69 | 384.4 | 0 |
+| candidate7391 | 3.92 | 1.67 | 302.9 | 0 |
+
+Read counts include the full trace when there is no write. The exploratory count includes load, search, list and get. Completion tokens include tool calls and final answers. The pilot kept reasoning_content but the served transcripts lack that field, so exact analysis-token counts cannot be recovered from these logs. Of 2082 hashed desk optimizer targets, 1895 had no analysis text and the median analysis length was 0.0 words.
+
+On desk-dev-stock-replenishment-1872600-1 the candidate computed the correct shortfall of one but selected routine order and 15 minutes. Its reference required shelf transfer and 60 minutes. It wrote the workpaper before filing the tracker review. On desk-dev-extract-validation-1872600-0 it wrote a discrepancy of 10 instead of 1. Missing-input cases frequently contain a workpaper where the guide required leaving the file and tracker untouched. These errors favor incorrect use of the signed evidence or rota after retrieval over wholesale omission of the workpaper. The transcripts support a shift toward shorter action sequences. They cannot identify the effect of hashing, teacher reasoning, or optimizer exposure individually.
+
+## Which conventions recur in optimizer actions?
+
+desk7300: 60/61 failing episodes with both mutations wrote the file first.
+
+| Wrong review field | Occurrences | Same literal in a six-family training action | Same literal in this reference |
+|---|---:|---:|---:|
+| class | 42 | 0 | 42 |
+| desk | 40 | 0 | 40 |
+| minutes | 42 | 42 | 42 |
+
+candidate7391: 84/84 failing episodes with both mutations wrote the file first.
+
+| Wrong review field | Occurrences | Same literal in a six-family training action | Same literal in this reference |
+|---|---:|---:|---:|
+| class | 54 | 0 | 53 |
+| desk | 53 | 0 | 52 |
+| minutes | 54 | 53 | 53 |
+
+## Paired changes on the same unfamiliar items
+
+Differences from the mean of the two bases, preserving all three families and both twins within each of 24 resampled seeds. Intervals are paired 95% bootstrap intervals.
+
+- desk7300: completion tokens -1840.72 [-2162.98, -1535.68], exploratory calls -3.45 [-4.30, -2.70], file reads -0.41 [-0.63, -0.22].
+- candidate7391: completion tokens -1922.28 [-2238.33, -1620.33], exploratory calls -4.42 [-5.25, -3.72], file reads -0.43 [-0.65, -0.26].
+
+The candidate also filed one empty class and desk with a zero-minute interval on a blocked vendor case. This accounts for the exceptional literals outside the rota.
+
+- desk7300: 61/61 filed workpapers in failing episodes used the required six headings in the requested order. This checks literal labels, separately from their values.
+- candidate7391: 85/85 filed workpapers in failing episodes used the required six headings in the requested order. This checks literal labels, separately from their values.

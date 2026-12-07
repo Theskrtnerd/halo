@@ -14,7 +14,7 @@ def data_card():
         "families": [
             {
                 "name": family,
-                "splits": ["train", "dev", "test"] if family in desk.TRAIN_FAMILIES else ["dev", "test"],
+                "splits": ["train", "dev", "test"],
                 "sources": [row for row in sources if row["family"] == family],
             }
             for family in desk.FAMILIES
@@ -27,8 +27,10 @@ def data_card():
         "conversations on training families. Export replays trajectories against the checker.",
         "desk_teacher_models": ["zai-org/GLM-5.4", "z-ai/glm-5.3", "deepseek/deepseek-v4-pro-0813"],
         "released_row_counts": {"train": None, "dev": None, "test": None},
+        "all_family_sft_export": {"optimizer": 5274, "validation": 277, "other_splits": 0},
         "split_design": "The generator namespaces world seeds and policy profiles by split. "
-        "Training shelves exclude all dev/test-only procedures. Test generation requires explicit opt-in.",
+        "The default train generator excludes five families. The all-family recipe opts into train fixtures for them. "
+        "Each cross-validation fold excludes its target procedures. Test generation requires explicit opt-in.",
         "limitations": [
             "Synthetic bounded records and nine tools approximate office work. The scores measure these local procedures.",
             "Several families share routing rules and a case-review API. Family transfer can reuse those mechanics.",

@@ -1,49 +1,19 @@
-# Submission
+# Following service-desk procedures with GPT-OSS
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+Team lead: @Theskrtnerd. Proposed track: ft-gpt-oss. Public branch pending.
 
-## Track
+Halo fine-tuned `openai/gpt-oss-20b` on checked teacher conversations. Rank-32 LoRA updated attention and expert projections. The pretrained attention sinks stayed frozen. Each pair of desk cases shares a request and starting records. Changing the procedure changes the action the case requires.
 
-- Track: ft-gpt-oss
-- Model: openai/gpt-oss-20b
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: modal, openrouter, nebius, lovable, white-circle
-- Team lead: @Theskrtnerd
-- Branch of the public fork that holds the final code: <!-- for example work -->
+On one H100 with medium reasoning effort and temperature 0, the selected model passed 498/528 shelf episodes. The base passed 324/528 and 317/528 on the same items. The second training seed passed 466/528. The selected model passed both twins in 202/220 applicable pairs. Removing the procedures gave 0/440 applicable passes for every model.
 
-## What changed and why
-
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
-
-## Result
-
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
-
-## How to reproduce
+Serve the merged model or the pinned BF16 base using [the recorded settings](evidence/serving.txt), then run this command from the checkout.
 
 ```bash
-python3 -m skillgym.desk.score
+python3 -m skillgym.desk.score --fresh-seed 2177400 --pairs 24 --workers 48 --reasoning-effort medium
 ```
 
-Run from the repository root with one model served at `http://localhost:8000/v1`. Use `--base-url URL --model ID` to select another keyless endpoint. The command scores both twins on shelf and blanked dev episodes. Strict and outcome-only include owner lookups. Both-twins and blanked scores count only cases that require a procedure. The two macro scores weight families equally.
-
-Use `--fresh-seed` to draw a starting seed or `--fresh-seed 6102` to repeat one. Model responses depend on the serving backend. Run `python3 -m skillgym.desk.score --self-test` to exercise the checker locally. Regenerate the [desk data card](desk-data-card.json) with `python3 -m skillgym.desk.card`.
-
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
-
-## What it builds on
-
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
-
-## Limits
-
-<!-- Where it does not help, what it costs, what you did not test. -->
+Extract-validation fell below base when its family was held out. Fresh requests share training templates. GRPO after SFT gave no measurable gain. Modal ran training and evaluation. Nebius and OpenRouter supplied teachers and pilots. White Circle credits were unused. The [data card](desk-data-card.json) lists the adapted procedure sources. MCP Servers and SOPBench supplied external evaluations.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: @Theskrtnerd, 2026-12-05
+Rules read and accepted by: @Theskrtnerd, 2026-12-05

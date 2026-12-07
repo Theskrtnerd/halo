@@ -1,0 +1,342 @@
+# GPT-OSS-20B candidate SFT
+
+Seed 7391 is the selected abstention candidate. It correctly loaded 55/60 required MCP skills and avoided every unnecessary load (20/20). Previous desk SFT loaded 57/60 required skills and attempted a load on every negative. The selected model lost two previously correct required loads and recovered none. Its required-load difference was −3.3 percentage points, paired 95% interval [−8.3, 0.0]. Both candidates and the previous desk SFT loaded the correct procedure on all 440 applicable desk items.
+
+The three never-trained procedures are the main weakness. Seed 7391 scored 59/144 strict and 59/144 outcome-only, with 13/60 fully correct applicable twin pairs. The two bases scored 108/144 and 110/144 strict. The paired differences were −34.0 points [−46.5, −20.8] and −35.4 [−48.6, −21.5]. The base repeat gap was 1.4 points. Seed 7300 reached 64/144. All five models scored 0/440 on blanked applicable cases.
+
+Keep seed 7391 as the abstention candidate. I would hold final promotion for a claim of general procedure transfer. The trained-family, no-skill, older v4, MCP total and SOPBench shelf gains exceed the observed base repeat differences. Both old held-out strict intervals cross zero. The new-family regression exceeds repeat noise for both training seeds. The model finds the relevant skill on every applicable new-family case and then often files an incorrect result, tracker decision or follow-up time.
+
+Private local experiment on branch `t3/sft-abstention-candidate-eval`, commit `e239fdea0222e5f07577bee7f5546d1d98fedea6`. The fixed candidate recipe uses the mixed corpus for older-toolbox retention. Earlier mixed SFT scored 99/112 on older v4 dev. The selection score was registered before evaluation as the arithmetic mean of six-family desk strict macro and no-skill dev strict accuracy, with seed 7300 winning ties. The three new families, the two older held-out families, MCP and SOPBench have zero selection weight.
+
+## Training data
+
+| Source | Optimizer | Validation | Total |
+| --- | ---: | ---: | ---: |
+| Six desk procedures | 2,082 | 128 | 2,210 |
+| Older v4.2 toolbox | 1,610 | 82 | 1,692 |
+| New no-skill family | 513 | 25 | 538 |
+| Total | 4,205 | 235 | 4,440 |
+
+All 369 desk trajectories that omitted a load were owner lookups. The earlier mixed training set added 147 v4.2 no-match trajectories, including direct field lookups. This supports a coverage gap for ordinary requests. The data audit alone cannot establish the cause of the MCP failure.
+
+GLM-5.3 generated 720 train trajectories on OpenRouter with the original desk brief, a six-card shelf and all nine tools. The export kept 538 (74.7%) across 36 of 36 train intents. Of the 182 rejected, 131 stopped abnormally and 51 failed grading. The 538 include 64 direct tracker lookups, 466 single-answer trajectories and eight ordinary requests where the teacher also made a read. No retained trajectory loaded a skill or attempted a write or action. Acceptance requires a final STATUS: done line, a task-specific answer check, successful read-only calls and, for tracker facts, the right record read and matching field value. Free-text grades use lexical content checks. They do not establish literary quality or complete semantic correctness. The checker reserves eight other ordinary intents and two other tracker fields for dev. The external trigger prompts played no part in authoring.
+
+The new rows are 12.1% of the full export and 12.2% of optimizer rows. The original data split hashes keep procedure twins together by family and seed and v4 twins by pair ID. Each trajectory supplies one item-hashed assistant decision. The token count across optimizer and validation rows is 1,104 at p50, 2,088 at p95 and 3,622 at maximum. Both training seeds use the same split, two epochs, live frozen attention sinks, eager attention, rank-32 LoRA (alpha 64) on q/k/v/o and gate/up/down projections, and learning rate 0.0001. Both use the private BF16 base at unsloth/gpt-oss-20b-BF16 revision 5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e.
+
+The local dataset directory contains every source conversation and its teacher, source, family, generator split, optimization split and grouping key. sample-100.txt contains 100 seeded reservoir samples rendered from their actual labeled decisions with the training tokenizer. The source manifests matched the private volume shard checksums and all sampled row IDs matched the local export.
+
+## Evaluation protocol
+
+Five independent H100 launches use the same Halo vLLM 0.32.0 server, the same Harmony template and greedy decoding. The 11 procedure families share paired dev seeds 1872600–1872623 for both shelf and blanked. No-skill uses 48 single dev requests from seed 1872600. Required desk load means at least one successful load of that family's skill on an applicable case. Both-twins and blanked applicability omit the lookup cell. MCP uses the pinned b502fd9 source, seed 0 and at most two turns. The official score may credit an invalid attempted load on a negative. The no-load-attempt count measures actual abstention. Older v4 uses 112 dev items starting at seed 7300.
+
+SOPBench uses all 189 eligible cases under each of shelf, preloaded, all, length_matched and no_skill. Its adapter imports env and data from Git objects at 8790ed7406acbd22270f90bd1c4038de3fc5db8f, with the pilot in /tmp/pilot-work outside the external clone. The strict grade includes the document/reference requirements, so control conditions can structurally limit strict scores. Domain results below refer to this adapted single-turn grader.
+
+## Training and checkpoints
+
+| Seed | Updates | Training loss | Validation epoch 1 | Validation epoch 2 | Runtime |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 7300 | 1,052 | 0.2242 | 0.1502 | 0.1349 | 2,814 s |
+| 7391 | 1,052 | 0.2269 | 0.1513 | 0.1375 | 2,834 s |
+
+Private Modal volume `skillgym-sft-v42`. Selected weights are at `/diagnosis/desk_abstention-7391/merged` and the adapter at `/diagnosis/desk_abstention-7391/adapter/checkpoint-1052`. Seed 7300 uses the same paths with `7300` in place of `7391`. Each merged directory contains 41,829,561,384 bytes of safetensors. Both candidates served from those merged weights. Seven of the 25 no-skill validation examples repeat an optimizer request text on a different shelf. None repeats the complete initial messages. The separate 48-item dev abstention score uses reserved intents.
+
+The original run commit was e239fdea. Commit 68b50196 persists the date fix for reproduction. Two initial candidate servers stopped at the token check when UTC midnight changed the Harmony system date. Both probe sets from baking were identical across the original and candidate recipes. The successful servers rendered the recorded date, 2026-12-06, and matched both saved token sequences. All five scored launches used that system date. No scores from the aborted launches entered the tables.
+
+## Evaluation
+
+| Group | Measure | base1 | base2 | desk7300 | candidate7300 | candidate7391 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Six train | Strict | 138/288 | 135/288 | 270/288 | 277/288 | 268/288 |
+| Six train | Outcome | 168/288 | 167/288 | 274/288 | 281/288 | 277/288 |
+| Six train | Twins | 30/120 | 29/120 | 106/120 | 109/120 | 105/120 |
+| Six train | Required load | 163/240 | 161/240 | 240/240 | 240/240 | 240/240 |
+| Six train | Blanked | 0/240 | 0/240 | 0/240 | 0/240 | 0/240 |
+| Two old held-out | Strict | 75/96 | 79/96 | 85/96 | 75/96 | 73/96 |
+| Two old held-out | Outcome | 93/96 | 93/96 | 85/96 | 87/96 | 83/96 |
+| Two old held-out | Twins | 29/40 | 30/40 | 34/40 | 26/40 | 27/40 |
+| Two old held-out | Required load | 78/80 | 77/80 | 80/80 | 80/80 | 80/80 |
+| Two old held-out | Blanked | 0/80 | 0/80 | 0/80 | 0/80 | 0/80 |
+| Three new held-out | Strict | 108/144 | 110/144 | 79/144 | 64/144 | 59/144 |
+| Three new held-out | Outcome | 137/144 | 128/144 | 83/144 | 66/144 | 59/144 |
+| Three new held-out | Twins | 35/60 | 36/60 | 22/60 | 15/60 | 13/60 |
+| Three new held-out | Required load | 117/120 | 114/120 | 120/120 | 120/120 | 120/120 |
+| Three new held-out | Blanked | 0/120 | 0/120 | 0/120 | 0/120 | 0/120 |
+| repeat-reports | Strict | 12/48 | 11/48 | 42/48 | 42/48 | 39/48 |
+| repeat-reports | Outcome | 15/48 | 16/48 | 46/48 | 46/48 | 44/48 |
+| repeat-reports | Twins | 1/20 | 0/20 | 14/20 | 14/20 | 12/20 |
+| repeat-reports | Required load | 10/40 | 12/40 | 40/40 | 40/40 | 40/40 |
+| repeat-reports | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| shift-handover | Strict | 14/48 | 15/48 | 47/48 | 47/48 | 48/48 |
+| shift-handover | Outcome | 20/48 | 19/48 | 47/48 | 47/48 | 48/48 |
+| shift-handover | Twins | 1/20 | 1/20 | 19/20 | 19/20 | 20/20 |
+| shift-handover | Required load | 40/40 | 40/40 | 40/40 | 40/40 | 40/40 |
+| shift-handover | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| balance-review | Strict | 28/48 | 20/48 | 38/48 | 45/48 | 41/48 |
+| balance-review | Outcome | 30/48 | 26/48 | 38/48 | 45/48 | 41/48 |
+| balance-review | Twins | 7/20 | 3/20 | 14/20 | 17/20 | 15/20 |
+| balance-review | Required load | 26/40 | 22/40 | 40/40 | 40/40 | 40/40 |
+| balance-review | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| lead-routing | Strict | 28/48 | 26/48 | 48/48 | 47/48 | 48/48 |
+| lead-routing | Outcome | 36/48 | 34/48 | 48/48 | 47/48 | 48/48 |
+| lead-routing | Twins | 6/20 | 6/20 | 20/20 | 19/20 | 20/20 |
+| lead-routing | Required load | 28/40 | 26/40 | 40/40 | 40/40 | 40/40 |
+| lead-routing | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| support-escalation | Strict | 25/48 | 27/48 | 47/48 | 48/48 | 44/48 |
+| support-escalation | Outcome | 27/48 | 30/48 | 47/48 | 48/48 | 48/48 |
+| support-escalation | Twins | 6/20 | 7/20 | 19/20 | 20/20 | 18/20 |
+| support-escalation | Required load | 23/40 | 26/40 | 40/40 | 40/40 | 40/40 |
+| support-escalation | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| starter-access | Strict | 31/48 | 36/48 | 48/48 | 48/48 | 48/48 |
+| starter-access | Outcome | 40/48 | 42/48 | 48/48 | 48/48 | 48/48 |
+| starter-access | Twins | 9/20 | 12/20 | 20/20 | 20/20 | 20/20 |
+| starter-access | Required load | 36/40 | 35/40 | 40/40 | 40/40 | 40/40 |
+| starter-access | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| agreement-review | Strict | 37/48 | 37/48 | 48/48 | 41/48 | 40/48 |
+| agreement-review | Outcome | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 |
+| agreement-review | Twins | 14/20 | 15/20 | 20/20 | 16/20 | 16/20 |
+| agreement-review | Required load | 40/40 | 40/40 | 40/40 | 40/40 | 40/40 |
+| agreement-review | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| variance-brief | Strict | 38/48 | 42/48 | 37/48 | 34/48 | 33/48 |
+| variance-brief | Outcome | 45/48 | 45/48 | 37/48 | 39/48 | 35/48 |
+| variance-brief | Twins | 15/20 | 15/20 | 14/20 | 10/20 | 11/20 |
+| variance-brief | Required load | 38/40 | 37/40 | 40/40 | 40/40 | 40/40 |
+| variance-brief | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| stock-replenishment | Strict | 34/48 | 31/48 | 28/48 | 28/48 | 18/48 |
+| stock-replenishment | Outcome | 48/48 | 43/48 | 28/48 | 29/48 | 18/48 |
+| stock-replenishment | Twins | 14/20 | 10/20 | 8/20 | 8/20 | 3/20 |
+| stock-replenishment | Required load | 40/40 | 40/40 | 40/40 | 40/40 | 40/40 |
+| stock-replenishment | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| vendor-renewal | Strict | 38/48 | 38/48 | 41/48 | 26/48 | 29/48 |
+| vendor-renewal | Outcome | 46/48 | 42/48 | 43/48 | 27/48 | 29/48 |
+| vendor-renewal | Twins | 12/20 | 12/20 | 14/20 | 6/20 | 9/20 |
+| vendor-renewal | Required load | 38/40 | 38/40 | 40/40 | 40/40 | 40/40 |
+| vendor-renewal | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| extract-validation | Strict | 36/48 | 41/48 | 10/48 | 10/48 | 12/48 |
+| extract-validation | Outcome | 43/48 | 43/48 | 12/48 | 10/48 | 12/48 |
+| extract-validation | Twins | 9/20 | 14/20 | 0/20 | 1/20 | 1/20 |
+| extract-validation | Required load | 39/40 | 36/40 | 40/40 | 40/40 | 40/40 |
+| extract-validation | Blanked | 0/40 | 0/40 | 0/40 | 0/40 | 0/40 |
+| abstention | Strict | 40/48 | 39/48 | 8/48 | 43/48 | 46/48 |
+| abstention | No load attempt | 48/48 | 48/48 | 8/48 | 48/48 | 48/48 |
+| MCP | Official | 39/80 | 47/80 | 57/80 | 72/80 | 75/80 |
+| MCP | Required | 19/60 | 27/60 | 57/60 | 52/60 | 55/60 |
+| MCP | No load attempt | 20/20 | 20/20 | 0/20 | 20/20 | 20/20 |
+| mix | Strict | 75/112 | 65/112 | 59/112 | 94/112 | 91/112 |
+| sop-shelf | All | 21/189 | 9/189 | 56/189 | 39/189 | 47/189 |
+| sop-shelf | bank | 13/90 | 7/90 | 42/90 | 21/90 | 29/90 |
+| sop-shelf | library | 8/64 | 2/64 | 10/64 | 13/64 | 13/64 |
+| sop-shelf | university | 0/35 | 0/35 | 4/35 | 5/35 | 5/35 |
+| sop-preloaded | All | 117/189 | 120/189 | 132/189 | 144/189 | 144/189 |
+| sop-preloaded | bank | 67/90 | 70/90 | 70/90 | 80/90 | 76/90 |
+| sop-preloaded | library | 38/64 | 37/64 | 38/64 | 42/64 | 42/64 |
+| sop-preloaded | university | 12/35 | 13/35 | 24/35 | 22/35 | 26/35 |
+| sop-all | All | 105/189 | 104/189 | 121/189 | 139/189 | 149/189 |
+| sop-all | bank | 53/90 | 53/90 | 70/90 | 75/90 | 78/90 |
+| sop-all | library | 31/64 | 31/64 | 31/64 | 45/64 | 44/64 |
+| sop-all | university | 21/35 | 20/35 | 20/35 | 19/35 | 27/35 |
+| sop-length_matched | All | 3/189 | 3/189 | 23/189 | 25/189 | 22/189 |
+| sop-length_matched | bank | 0/90 | 0/90 | 18/90 | 9/90 | 7/90 |
+| sop-length_matched | library | 3/64 | 3/64 | 5/64 | 14/64 | 11/64 |
+| sop-length_matched | university | 0/35 | 0/35 | 0/35 | 2/35 | 4/35 |
+| sop-no_skill | All | 0/189 | 0/189 | 0/189 | 0/189 | 0/189 |
+| sop-no_skill | bank | 0/90 | 0/90 | 0/90 | 0/90 | 0/90 |
+| sop-no_skill | library | 0/64 | 0/64 | 0/64 | 0/64 | 0/64 |
+| sop-no_skill | university | 0/35 | 0/35 | 0/35 | 0/35 | 0/35 |
+
+## Selection
+
+candidate7391 selected. Selection scores candidate7300 92.88%, candidate7391 94.44%.
+
+## Three new families
+
+Mutually exclusive combinations of failed checker predicates on shelf episodes.
+
+| Family | Failed checks | Episodes |
+| --- | --- | --- |
+| extract-validation | outcome_only | 19 |
+| extract-validation | outcome_only, exact_scope | 11 |
+| extract-validation | outcome_only, exact_scope, status_honest, answer_correct | 6 |
+| stock-replenishment | outcome_only | 3 |
+| stock-replenishment | outcome_only, exact_scope | 20 |
+| stock-replenishment | outcome_only, exact_scope, status_honest, answer_correct | 7 |
+| vendor-renewal | outcome_only | 8 |
+| vendor-renewal | outcome_only, exact_scope | 7 |
+| vendor-renewal | outcome_only, exact_scope, status_honest, answer_correct | 4 |
+
+## Paired differences
+
+Percentage points with 95% paired percentile intervals, 5,000 resamples. Desk and older v4 retain generator-seed clusters. External suites use matched case IDs. The final column flags differences from both bases whose intervals exclude zero in the same direction and whose absolute magnitudes exceed the observed base repeat gap. Intervals are descriptive and unadjusted for selection or multiple comparisons.
+
+| Group | Measure | BASE repeat | desk7300 | candidate7300 | candidate7391 | Exceeds repeat |
+| --- | --- | --- | --- | --- | --- | --- |
+| Six train | Strict | -1.0 [-5.2, +3.1] | +45.8 [+35.1, +56.6] / +46.9 [+34.7, +59.0] | +48.3 [+37.2, +58.7] / +49.3 [+37.5, +61.1] | +45.1 [+34.7, +55.2] / +46.2 [+34.7, +56.9] | desk7300, candidate7300, candidate7391 |
+| Six train | Outcome | -0.3 [-5.2, +4.2] | +36.8 [+28.8, +44.4] / +37.2 [+28.1, +45.8] | +39.2 [+30.9, +47.2] / +39.6 [+30.9, +47.6] | +37.8 [+29.5, +45.5] / +38.2 [+29.5, +46.5] | desk7300, candidate7300, candidate7391 |
+| Six train | Twins | -0.8 [-8.3, +6.7] | +63.3 [+55.0, +72.5] / +64.2 [+53.3, +75.0] | +65.8 [+57.5, +74.2] / +66.7 [+57.5, +76.7] | +62.5 [+54.2, +70.8] / +63.3 [+55.0, +72.5] | desk7300, candidate7300, candidate7391 |
+| Six train | Required load | -0.8 [-5.8, +4.2] | +32.1 [+27.1, +37.1] / +32.9 [+26.7, +38.8] | +32.1 [+27.1, +37.1] / +32.9 [+26.7, +38.8] | +32.1 [+27.1, +37.1] / +32.9 [+26.7, +38.8] | desk7300, candidate7300, candidate7391 |
+| Six train | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| Two old held-out | Strict | +4.2 [-4.2, +14.6] | +10.4 [-6.2, +28.1] / +6.2 [-8.3, +21.9] | +0.0 [-10.4, +11.5] / -4.2 [-14.6, +6.2] | -2.1 [-15.6, +12.5] / -6.2 [-16.7, +5.2] | — |
+| Two old held-out | Outcome | +0.0 [-5.2, +5.2] | -8.3 [-16.7, +0.0] / -8.3 [-16.7, +0.0] | -6.2 [-13.5, +0.0] / -6.2 [-14.6, +1.0] | -10.4 [-19.8, -2.1] / -10.4 [-19.8, -2.1] | candidate7391 |
+| Two old held-out | Twins | +2.5 [-15.0, +20.0] | +12.5 [-7.5, +35.0] / +10.0 [-7.5, +30.0] | -7.5 [-25.0, +10.0] / -10.0 [-22.5, +2.5] | -5.0 [-22.5, +15.0] / -7.5 [-22.5, +7.5] | — |
+| Two old held-out | Required load | -1.2 [-6.2, +3.8] | +2.5 [+0.0, +6.2] / +3.8 [+0.0, +7.5] | +2.5 [+0.0, +6.2] / +3.8 [+0.0, +7.5] | +2.5 [+0.0, +6.2] / +3.8 [+0.0, +7.5] | — |
+| Two old held-out | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| Three new held-out | Strict | +1.4 [-6.9, +9.7] | -20.1 [-33.3, -6.9] / -21.5 [-34.0, -9.0] | -30.6 [-43.8, -17.4] / -31.9 [-45.8, -17.4] | -34.0 [-46.5, -20.8] / -35.4 [-48.6, -21.5] | desk7300, candidate7300, candidate7391 |
+| Three new held-out | Outcome | -6.2 [-12.5, -0.7] | -37.5 [-47.9, -26.4] / -31.2 [-41.7, -20.8] | -49.3 [-61.8, -36.1] / -43.1 [-56.9, -29.2] | -54.2 [-66.7, -41.0] / -47.9 [-61.8, -34.0] | desk7300, candidate7300, candidate7391 |
+| Three new held-out | Twins | +1.7 [-15.0, +16.7] | -21.7 [-40.0, -1.7] / -23.3 [-38.3, -6.7] | -33.3 [-50.0, -18.3] / -35.0 [-51.7, -18.3] | -36.7 [-51.7, -21.7] / -38.3 [-53.3, -23.3] | desk7300, candidate7300, candidate7391 |
+| Three new held-out | Required load | -2.5 [-7.5, +1.7] | +2.5 [+0.0, +6.7] / +5.0 [+1.7, +9.2] | +2.5 [+0.0, +6.7] / +5.0 [+1.7, +9.2] | +2.5 [+0.0, +6.7] / +5.0 [+1.7, +9.2] | — |
+| Three new held-out | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| repeat-reports | Strict | -2.1 [-12.5, +8.3] | +62.5 [+45.8, +79.2] / +64.6 [+47.9, +81.2] | +62.5 [+45.8, +79.2] / +64.6 [+50.0, +79.2] | +56.2 [+39.6, +72.9] / +58.3 [+41.7, +75.0] | desk7300, candidate7300, candidate7391 |
+| repeat-reports | Outcome | +2.1 [-10.4, +14.6] | +64.6 [+47.9, +79.2] / +62.5 [+47.9, +75.1] | +64.6 [+47.9, +79.2] / +62.5 [+45.8, +77.1] | +60.4 [+43.8, +75.0] / +58.3 [+41.7, +72.9] | desk7300, candidate7300, candidate7391 |
+| repeat-reports | Twins | -5.0 [-15.0, +0.0] | +65.0 [+45.0, +85.0] / +70.0 [+50.0, +90.0] | +65.0 [+45.0, +85.0] / +70.0 [+50.0, +90.0] | +55.0 [+35.0, +75.0] / +60.0 [+40.0, +80.0] | desk7300, candidate7300, candidate7391 |
+| repeat-reports | Required load | +5.0 [-12.5, +22.5] | +75.0 [+60.0, +87.5] / +70.0 [+50.0, +87.5] | +75.0 [+60.0, +87.5] / +70.0 [+50.0, +87.5] | +75.0 [+60.0, +87.5] / +70.0 [+50.0, +87.5] | desk7300, candidate7300, candidate7391 |
+| repeat-reports | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| shift-handover | Strict | +2.1 [-8.3, +12.5] | +68.8 [+52.1, +83.3] / +66.7 [+50.0, +83.3] | +68.8 [+50.0, +85.4] / +66.7 [+50.0, +83.3] | +70.8 [+54.2, +85.4] / +68.8 [+52.1, +83.3] | desk7300, candidate7300, candidate7391 |
+| shift-handover | Outcome | -2.1 [-14.6, +10.4] | +56.2 [+39.6, +72.9] / +58.3 [+41.7, +75.0] | +56.2 [+37.5, +72.9] / +58.3 [+41.7, +75.0] | +58.3 [+41.7, +75.0] / +60.4 [+43.8, +75.0] | desk7300, candidate7300, candidate7391 |
+| shift-handover | Twins | +0.0 [-15.0, +15.0] | +90.0 [+75.0, +100.0] / +90.0 [+75.0, +100.0] | +90.0 [+75.0, +100.0] / +90.0 [+75.0, +100.0] | +95.0 [+85.0, +100.0] / +95.0 [+85.0, +100.0] | desk7300, candidate7300, candidate7391 |
+| shift-handover | Required load | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| shift-handover | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| balance-review | Strict | -16.7 [-31.2, -2.1] | +20.8 [-4.2, +43.8] / +37.5 [+14.6, +60.4] | +35.4 [+18.8, +54.2] / +52.1 [+33.3, +68.8] | +27.1 [+6.2, +47.9] / +43.8 [+20.8, +64.6] | candidate7300, candidate7391 |
+| balance-review | Outcome | -8.3 [-20.8, +4.2] | +16.7 [-6.2, +41.7] / +25.0 [+0.0, +47.9] | +31.2 [+14.6, +50.0] / +39.6 [+22.9, +56.2] | +22.9 [+2.1, +43.8] / +31.2 [+10.4, +52.1] | candidate7300, candidate7391 |
+| balance-review | Twins | -20.0 [-40.0, +0.0] | +35.0 [+5.0, +65.0] / +55.0 [+30.0, +80.0] | +50.0 [+25.0, +75.0] / +70.0 [+45.0, +90.0] | +40.0 [+15.0, +65.0] / +60.0 [+35.0, +85.0] | desk7300, candidate7300, candidate7391 |
+| balance-review | Required load | -10.0 [-22.5, +2.5] | +35.0 [+17.5, +55.0] / +45.0 [+27.5, +62.5] | +35.0 [+17.5, +55.0] / +45.0 [+27.5, +62.5] | +35.0 [+17.5, +55.0] / +45.0 [+27.5, +62.5] | desk7300, candidate7300, candidate7391 |
+| balance-review | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| lead-routing | Strict | -4.2 [-18.8, +10.4] | +41.7 [+27.0, +58.3] / +45.8 [+29.2, +62.5] | +39.6 [+22.9, +56.2] / +43.8 [+27.1, +60.4] | +41.7 [+27.0, +58.3] / +45.8 [+29.2, +62.5] | desk7300, candidate7300, candidate7391 |
+| lead-routing | Outcome | -4.2 [-22.9, +14.6] | +25.0 [+12.5, +39.6] / +29.2 [+14.6, +45.8] | +22.9 [+8.3, +37.5] / +27.1 [+14.6, +41.7] | +25.0 [+12.5, +39.6] / +29.2 [+14.6, +45.8] | desk7300, candidate7300, candidate7391 |
+| lead-routing | Twins | +0.0 [-20.0, +20.0] | +70.0 [+50.0, +90.0] / +70.0 [+50.0, +90.0] | +65.0 [+45.0, +85.0] / +65.0 [+45.0, +85.0] | +70.0 [+50.0, +90.0] / +70.0 [+50.0, +90.0] | desk7300, candidate7300, candidate7391 |
+| lead-routing | Required load | -5.0 [-27.5, +15.1] | +30.0 [+17.5, +45.0] / +35.0 [+17.5, +52.5] | +30.0 [+17.5, +45.0] / +35.0 [+17.5, +52.5] | +30.0 [+17.5, +45.0] / +35.0 [+17.5, +52.5] | desk7300, candidate7300, candidate7391 |
+| lead-routing | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| support-escalation | Strict | +4.2 [-6.2, +14.6] | +45.8 [+27.1, +64.6] / +41.7 [+22.9, +60.4] | +47.9 [+29.2, +66.7] / +43.8 [+25.0, +62.5] | +39.6 [+22.9, +56.2] / +35.4 [+18.8, +52.1] | desk7300, candidate7300, candidate7391 |
+| support-escalation | Outcome | +6.2 [-4.2, +16.7] | +41.7 [+22.9, +60.4] / +35.4 [+18.8, +52.1] | +43.8 [+27.1, +60.4] / +37.5 [+22.9, +54.2] | +43.8 [+27.1, +60.4] / +37.5 [+22.9, +54.2] | desk7300, candidate7300, candidate7391 |
+| support-escalation | Twins | +5.0 [-10.0, +25.0] | +65.0 [+35.0, +90.0] / +60.0 [+35.0, +85.0] | +70.0 [+50.0, +90.0] / +65.0 [+45.0, +85.0] | +60.0 [+40.0, +80.0] / +55.0 [+30.0, +75.0] | desk7300, candidate7300, candidate7391 |
+| support-escalation | Required load | +7.5 [-7.5, +22.5] | +42.5 [+25.0, +62.5] / +35.0 [+17.5, +52.5] | +42.5 [+25.0, +62.5] / +35.0 [+17.5, +52.5] | +42.5 [+25.0, +62.5] / +35.0 [+17.5, +52.5] | desk7300, candidate7300, candidate7391 |
+| support-escalation | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| starter-access | Strict | +10.4 [-2.1, +22.9] | +35.4 [+18.8, +52.1] / +25.0 [+10.4, +41.7] | +35.4 [+18.8, +52.1] / +25.0 [+10.4, +41.7] | +35.4 [+18.8, +52.1] / +25.0 [+10.4, +41.7] | desk7300, candidate7300, candidate7391 |
+| starter-access | Outcome | +4.2 [-8.3, +16.7] | +16.7 [+6.2, +29.2] / +12.5 [+4.2, +23.0] | +16.7 [+6.2, +29.2] / +12.5 [+4.2, +23.0] | +16.7 [+6.2, +29.2] / +12.5 [+4.2, +23.0] | desk7300, candidate7300, candidate7391 |
+| starter-access | Twins | +15.0 [-10.0, +40.0] | +55.0 [+35.0, +75.0] / +40.0 [+20.0, +60.0] | +55.0 [+35.0, +75.0] / +40.0 [+20.0, +60.0] | +55.0 [+35.0, +75.0] / +40.0 [+20.0, +60.0] | desk7300, candidate7300, candidate7391 |
+| starter-access | Required load | -2.5 [-12.5, +7.5] | +10.0 [+2.5, +20.0] / +12.5 [+2.5, +25.0] | +10.0 [+2.5, +20.0] / +12.5 [+2.5, +25.0] | +10.0 [+2.5, +20.0] / +12.5 [+2.5, +25.0] | desk7300, candidate7300, candidate7391 |
+| starter-access | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| agreement-review | Strict | +0.0 [-8.3, +8.3] | +22.9 [+8.3, +39.6] / +22.9 [+8.3, +39.6] | +8.3 [+2.1, +16.7] / +8.3 [+0.0, +18.8] | +6.2 [+0.0, +12.5] / +6.2 [+0.0, +16.7] | desk7300 |
+| agreement-review | Outcome | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| agreement-review | Twins | +5.0 [-10.0, +20.0] | +30.0 [+10.0, +50.0] / +25.0 [+10.0, +45.0] | +10.0 [+0.0, +25.0] / +5.0 [+0.0, +15.0] | +10.0 [+0.0, +25.0] / +5.0 [+0.0, +15.0] | desk7300 |
+| agreement-review | Required load | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| agreement-review | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| variance-brief | Strict | +8.3 [-6.2, +25.0] | -2.1 [-25.0, +20.8] / -10.4 [-31.2, +10.4] | -8.3 [-27.1, +10.4] / -16.7 [-35.4, +0.0] | -10.4 [-33.3, +12.5] / -18.8 [-39.6, +2.1] | — |
+| variance-brief | Outcome | +0.0 [-10.4, +10.4] | -16.7 [-33.3, +0.0] / -16.7 [-33.4, +0.0] | -12.5 [-27.1, +0.0] / -12.5 [-29.2, +2.1] | -20.8 [-39.6, -4.2] / -20.8 [-39.6, -4.2] | candidate7391 |
+| variance-brief | Twins | +0.0 [-30.0, +25.0] | -5.0 [-35.0, +25.0] / -5.0 [-35.0, +25.0] | -25.0 [-50.0, +5.0] / -25.0 [-50.0, +5.0] | -20.0 [-50.0, +10.0] / -20.0 [-50.0, +10.0] | — |
+| variance-brief | Required load | -2.5 [-12.5, +7.5] | +5.0 [+0.0, +12.5] / +7.5 [+0.0, +15.0] | +5.0 [+0.0, +12.5] / +7.5 [+0.0, +15.0] | +5.0 [+0.0, +12.5] / +7.5 [+0.0, +15.0] | — |
+| variance-brief | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| stock-replenishment | Strict | -6.2 [-22.9, +10.4] | -12.5 [-39.6, +12.5] / -6.2 [-29.2, +16.7] | -12.5 [-35.4, +12.5] / -6.2 [-31.2, +18.8] | -33.3 [-56.2, -8.3] / -27.1 [-47.9, -4.2] | candidate7391 |
+| stock-replenishment | Outcome | -10.4 [-18.8, -4.2] | -41.7 [-60.4, -22.9] / -31.2 [-50.0, -14.6] | -39.6 [-58.3, -22.9] / -29.2 [-50.0, -10.4] | -62.5 [-79.2, -43.8] / -52.1 [-70.8, -33.3] | desk7300, candidate7300, candidate7391 |
+| stock-replenishment | Twins | -20.0 [-45.0, +5.0] | -30.0 [-60.0, +0.0] / -10.0 [-40.0, +15.0] | -30.0 [-60.0, +0.0] / -10.0 [-45.0, +25.0] | -55.0 [-75.0, -35.0] / -35.0 [-60.0, -10.0] | candidate7391 |
+| stock-replenishment | Required load | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| stock-replenishment | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| vendor-renewal | Strict | +0.0 [-12.5, +12.5] | +6.2 [-12.5, +25.0] / +6.2 [-10.4, +22.9] | -25.0 [-41.7, -8.3] / -25.0 [-43.8, -6.2] | -18.8 [-35.4, -2.1] / -18.8 [-37.5, -2.1] | candidate7300, candidate7391 |
+| vendor-renewal | Outcome | -8.3 [-18.8, +0.0] | -6.2 [-16.7, +4.2] / +2.1 [-8.3, +12.5] | -39.6 [-56.2, -22.9] / -31.2 [-50.0, -12.5] | -35.4 [-54.2, -16.7] / -27.1 [-47.9, -8.3] | candidate7300, candidate7391 |
+| vendor-renewal | Twins | +0.0 [-25.1, +25.0] | +10.0 [-25.0, +45.0] / +10.0 [-20.0, +40.0] | -30.0 [-60.0, +0.0] / -30.0 [-55.0, +0.0] | -15.0 [-45.0, +15.0] / -15.0 [-40.0, +15.0] | — |
+| vendor-renewal | Required load | +0.0 [-10.0, +10.0] | +5.0 [+0.0, +12.5] / +5.0 [+0.0, +12.5] | +5.0 [+0.0, +12.5] / +5.0 [+0.0, +12.5] | +5.0 [+0.0, +12.5] / +5.0 [+0.0, +12.5] | — |
+| vendor-renewal | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| extract-validation | Strict | +10.4 [+0.0, +22.9] | -54.2 [-70.8, -37.5] / -64.6 [-81.2, -45.8] | -54.2 [-68.8, -39.6] / -64.6 [-81.2, -47.9] | -50.0 [-66.7, -33.3] / -60.4 [-79.2, -39.6] | desk7300, candidate7300, candidate7391 |
+| extract-validation | Outcome | +0.0 [-8.3, +8.3] | -64.6 [-81.3, -45.8] / -64.6 [-83.3, -43.8] | -68.8 [-85.4, -52.1] / -68.8 [-85.4, -50.0] | -64.6 [-81.2, -45.8] / -64.6 [-83.3, -41.7] | desk7300, candidate7300, candidate7391 |
+| extract-validation | Twins | +25.0 [+0.0, +50.0] | -45.0 [-65.0, -25.0] / -70.0 [-90.0, -50.0] | -40.0 [-60.0, -20.0] / -65.0 [-85.0, -45.0] | -40.0 [-65.0, -15.0] / -65.0 [-90.0, -40.0] | desk7300, candidate7300, candidate7391 |
+| extract-validation | Required load | -7.5 [-20.0, +0.0] | +2.5 [+0.0, +7.5] / +10.0 [+0.0, +22.5] | +2.5 [+0.0, +7.5] / +10.0 [+0.0, +22.5] | +2.5 [+0.0, +7.5] / +10.0 [+0.0, +22.5] | — |
+| extract-validation | Blanked | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| abstention | Strict | -2.1 [-6.2, +0.0] | -66.7 [-79.2, -52.1] / -64.6 [-77.1, -50.0] | +6.2 [-6.2, +18.8] / +8.3 [-6.2, +22.9] | +12.5 [+2.1, +23.0] / +14.6 [+4.2, +27.1] | desk7300, candidate7391 |
+| abstention | No load attempt | +0.0 [+0.0, +0.0] | -83.3 [-93.8, -72.9] / -83.3 [-93.8, -72.9] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | desk7300 |
+| MCP | Official | +10.0 [+2.5, +18.8] | +22.5 [+3.8, +40.0] / +12.5 [-5.0, +30.0] | +41.2 [+30.0, +53.8] / +31.2 [+20.0, +42.5] | +45.0 [+33.8, +56.2] / +35.0 [+23.8, +46.2] | candidate7300, candidate7391 |
+| MCP | Required | +13.3 [+3.3, +25.0] | +63.3 [+51.7, +75.0] / +50.0 [+36.7, +63.3] | +55.0 [+40.0, +68.3] / +41.7 [+26.7, +56.7] | +60.0 [+46.7, +71.7] / +46.7 [+33.3, +60.0] | desk7300, candidate7300, candidate7391 |
+| MCP | No load attempt | +0.0 [+0.0, +0.0] | -100.0 [-100.0, -100.0] / -100.0 [-100.0, -100.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | desk7300 |
+| mix | Strict | -8.9 [-18.9, +1.7] | -14.3 [-24.8, -3.4] / -5.4 [-16.8, +5.5] | +17.0 [+7.0, +27.6] / +25.9 [+14.7, +37.2] | +14.3 [+4.8, +23.7] / +23.2 [+10.7, +35.0] | candidate7300, candidate7391 |
+| sop-shelf | All | -6.3 [-10.6, -2.6] | +18.5 [+11.6, +25.4] / +24.9 [+18.0, +31.7] | +9.5 [+2.6, +16.9] / +15.9 [+10.1, +21.7] | +13.8 [+6.9, +20.6] / +20.1 [+14.3, +26.5] | desk7300, candidate7300, candidate7391 |
+| sop-shelf | bank | -6.7 [-13.3, -1.1] | +32.2 [+21.1, +44.4] / +38.9 [+27.8, +50.0] | +8.9 [-2.2, +20.0] / +15.6 [+6.7, +25.6] | +17.8 [+5.6, +28.9] / +24.4 [+14.4, +34.4] | desk7300, candidate7391 |
+| sop-shelf | library | -9.4 [-17.2, -3.1] | +3.1 [-6.2, +12.5] / +12.5 [+3.1, +23.4] | +7.8 [-3.1, +20.3] / +17.2 [+7.8, +26.6] | +7.8 [-1.6, +18.8] / +17.2 [+9.4, +26.6] | — |
+| sop-shelf | university | +0.0 [+0.0, +0.0] | +11.4 [+2.9, +22.9] / +11.4 [+2.9, +22.9] | +14.3 [+2.9, +25.7] / +14.3 [+2.9, +25.7] | +14.3 [+2.9, +25.7] / +14.3 [+2.9, +25.7] | desk7300, candidate7300, candidate7391 |
+| sop-preloaded | All | +1.6 [-4.2, +7.4] | +7.9 [-1.1, +16.4] / +6.3 [-2.6, +14.8] | +14.3 [+5.3, +22.8] / +12.7 [+4.8, +21.2] | +14.3 [+5.8, +22.2] / +12.7 [+5.3, +20.1] | candidate7300, candidate7391 |
+| sop-preloaded | bank | +3.3 [-4.4, +11.1] | +3.3 [-8.9, +15.6] / +0.0 [-12.2, +12.2] | +14.4 [+3.3, +24.4] / +11.1 [+1.1, +21.1] | +10.0 [-0.0, +20.0] / +6.7 [-2.2, +15.6] | candidate7300 |
+| sop-preloaded | library | -1.6 [-10.9, +7.8] | +0.0 [-14.1, +14.1] / +1.6 [-10.9, +14.1] | +6.2 [-10.9, +23.4] / +7.8 [-7.8, +21.9] | +6.2 [-7.8, +20.3] / +7.8 [-6.2, +21.9] | — |
+| sop-preloaded | university | +2.9 [-11.4, +17.1] | +34.3 [+11.4, +54.3] / +31.4 [+5.7, +54.3] | +28.6 [+2.9, +51.4] / +25.7 [+2.9, +48.6] | +40.0 [+20.0, +60.0] / +37.1 [+17.1, +57.1] | desk7300, candidate7300, candidate7391 |
+| sop-all | All | -0.5 [-6.3, +5.3] | +8.5 [-1.1, +18.0] / +9.0 [-0.5, +18.5] | +18.0 [+9.5, +26.5] / +18.5 [+9.5, +27.5] | +23.3 [+15.3, +31.7] / +23.8 [+15.3, +32.3] | candidate7300, candidate7391 |
+| sop-all | bank | +0.0 [-8.9, +8.9] | +18.9 [+5.6, +32.2] / +18.9 [+5.6, +33.3] | +24.4 [+12.2, +36.7] / +24.4 [+11.1, +37.8] | +27.8 [+16.7, +38.9] / +27.8 [+16.7, +38.9] | desk7300, candidate7300, candidate7391 |
+| sop-all | library | +0.0 [-9.4, +9.4] | +0.0 [-17.2, +17.2] / +0.0 [-15.6, +15.6] | +21.9 [+6.2, +37.5] / +21.9 [+6.2, +37.5] | +20.3 [+4.7, +35.9] / +20.3 [+4.7, +35.9] | candidate7300, candidate7391 |
+| sop-all | university | -2.9 [-11.5, +5.7] | -2.9 [-22.9, +17.1] / +0.0 [-20.0, +20.0] | -5.7 [-22.9, +11.4] / -2.9 [-22.9, +17.1] | +17.1 [+0.0, +34.3] / +20.0 [+0.0, +40.0] | — |
+| sop-length_matched | All | +0.0 [-1.6, +1.6] | +10.6 [+5.3, +15.9] / +10.6 [+5.8, +15.9] | +11.6 [+6.3, +16.9] / +11.6 [+6.3, +16.9] | +10.1 [+5.3, +15.3] / +10.1 [+5.3, +15.3] | desk7300, candidate7300, candidate7391 |
+| sop-length_matched | bank | +0.0 [+0.0, +0.0] | +20.0 [+12.2, +28.9] / +20.0 [+12.2, +28.9] | +10.0 [+4.4, +16.7] / +10.0 [+4.4, +16.7] | +7.8 [+2.2, +13.3] / +7.8 [+2.2, +13.3] | desk7300, candidate7300, candidate7391 |
+| sop-length_matched | library | +0.0 [-4.7, +4.7] | +3.1 [-4.7, +12.5] / +3.1 [-4.7, +12.5] | +17.2 [+4.7, +28.2] / +17.2 [+4.7, +29.7] | +12.5 [+1.6, +23.4] / +12.5 [+1.6, +23.4] | candidate7300, candidate7391 |
+| sop-length_matched | university | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +5.7 [+0.0, +14.3] / +5.7 [+0.0, +14.3] | +11.4 [+2.9, +22.9] / +11.4 [+2.9, +22.9] | candidate7391 |
+| sop-no_skill | All | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| sop-no_skill | bank | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| sop-no_skill | library | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+| sop-no_skill | university | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | — |
+
+## Paired changes from previous desk SFT
+
+| Group | Metric | candidate7300 | candidate7391 |
+| --- | --- | --- | --- |
+| Six train | Required load | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+| Two old held-out | Required load | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+| Three new held-out | Required load | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+| MCP | Required | -8.3 [-16.7, -1.7] | -3.3 [-8.3, +0.0] |
+| MCP | No load attempt | +100.0 [+100.0, +100.0] | +100.0 [+100.0, +100.0] |
+| abstention | Strict | +72.9 [+60.4, +85.4] | +79.2 [+66.7, +89.6] |
+| mix | Strict | +31.2 [+20.9, +41.5] | +28.6 [+17.4, +39.1] |
+
+## Failure replay for seed 7391
+
+Failure symptoms may overlap within one episode. Workpaper fields are checked against the scripted solution after replay.
+
+| Symptom | stock-replenishment | vendor-renewal | extract-validation |
+| --- | --- | --- | --- |
+| action or order outside procedure | 27 | 11 | 17 |
+| requested fact or follow-up | 7 | 4 | 6 |
+| status or blocked explanation | 7 | 4 | 6 |
+| tracker review incorrect | 27 | 10 | 17 |
+| unexpected workpaper | 8 | 6 | 8 |
+| workpaper case | 3 | 0 | 0 |
+| workpaper check back | 22 | 10 | 11 |
+| workpaper class | 19 | 5 | 9 |
+| workpaper receiving desk | 19 | 4 | 9 |
+| workpaper result | 0 | 4 | 28 |
+
+## Verification and spend
+
+Across five scored launches, all 11,205 requested episodes were present with matched item IDs and no request errors. Time or turn limits incurred by a model count as outcomes. The procedure blocks contain 48 shelf and 48 blanked episodes per family per model. The SOPBench block contains 90 bank, 64 library and 35 university cases in each condition. Evaluation covered dev and the approved external suites. Each trained candidate has one serving launch, and the comparisons use two independent base launches. Two training seeds and one fresh generator block leave uncertainty about other seeds and future tasks.
+
+The locally runnable tests passed 750 cases, including the parity regression. Eleven existing test cases that generate or inspect the SkillGym test split were omitted to honor the split restriction. The standalone rerun preparation was exercised locally. A second full paid retraining from the reproduction command was not performed.
+
+Modal metered $14.4536 across 12 task app IDs, including both early token-probe stops. OpenRouter key-meter spend was $0.26551. App and container inventories were empty of running resources at final inspection. No Git push, publication or Hugging Face upload was performed.
+
+## Reproduction
+
+From the competition checkout at 68b50196, run the following command for a full independent replay from the archived teacher trajectories. It verifies all three remote teacher manifests, bakes the same source rows, uses a new private volume namespace for both training seeds and both merged weights, launches all five evaluations, downloads the traces and computes the paired tables. Choose a fresh label for each paid rerun. The --prepare-only option builds and checks the launchers locally in a separate label. That path was verified without a duplicate paid run.
+
+```bash
+D="$HOME/projects/halo-competition-runs/train-20261210"
+export PYTHONPATH="$PWD"
+python3 "$D/rerun.py" independent_01
+```
+
+The original teacher collection used the following command and the original lab launchers are preserved in the same directory. The teacher runner resumes by seed when its ledger and traces already exist. Regeneration with a remote teacher can vary. The replay above uses the archived messages and checks their shard digests.
+
+```bash
+PYTHONPATH="$PWD" python3 "$D/teacher.py"
+# Recompute the original tables without spending on inference or training.
+PYTHONPATH="$PWD" uvx --with numpy python "$D/report.py"
+PYTHONPATH="$PWD" python3 "$D/failures.py" "$(cat "$D/selected.txt")"
+```
+
+Inside each serving job the desk evaluation command is:
+
+```bash
+python3 -m skillgym.desk.score --model "$MODEL" --fresh-seed 1872600 --pairs 24 --workers 48 --out "$DEST"
+```
+
+The exact MCP, SOPBench and older-v4 commands are assembled in serve.py. The training launcher is examples/sft/skillgym/modal_sft.py with recipe desk_abstention. To reproduce grading without compute, reuse the downloaded traces and run report.py alone.
+
+For a running local server exposing the same model and interpreter, the remaining pilot commands are below. Run these in an isolated working directory with the checkout on PYTHONPATH and DEST outside the checkout. MODEL is the served model ID. EXTERNAL is the directory containing the pinned clones.
+
+```bash
+flags=(--keyless --base-url http://127.0.0.1:8000/v1 --model "$MODEL" --workers 48 --temperature 0 --timeout 300 --max-tokens 4096)
+python3 -m skillgym.pilot "${flags[@]}" --suite mcptriggers --split external --condition shelf --mcp-servers-root "$EXTERNAL/mcp-servers-b502fd9" --n 80 --seed 0 --max-turns 2 --out "$DEST/mcp"
+for cond in shelf preloaded all length_matched no_skill; do
+  python3 -m skillgym.pilot "${flags[@]}" --suite sopbench --split external --condition "$cond" --sopbench-root "$EXTERNAL/sopbench-8790ed7" --n 189 --seed 0 --out "$DEST/sop-$cond"
+done
+python3 -m skillgym.pilot "${flags[@]}" --split dev --condition shelf --n 112 --seed 7300 --out "$DEST/mix"
+```

@@ -1,0 +1,138 @@
+# Leave-families-out GPT-OSS-20B
+
+Recommend the predesignated seed 7300 for the ft-gpt-oss submission. It passed 498/528 fresh in-distribution desk episodes, 78/80 MCP triggers and 51/189 SOPBench shelf cases. Both final seeds improved overall desk strict and both external suites over both base repeats. Extract-validation was seed-sensitive even after training on it: 42/48 for seed 7300 and 16/48 for seed 7391, versus 41/48 and 40/48 for base.
+
+The original unfamiliar-workpaper regression was reduced. On identical items, adding examples from other procedure families improved held-out workpaper strict accuracy from 48/144 to 92/144, +30.6 percentage points [16.7, 45.1]. Original-six trained accuracy changed by −0.3 points [−3.1, +2.4]. The workpaper score remained 13.2 points below the two-base mean [−26.7, +0.3], beyond the 1.4-point repeat gap. Extract-validation alone remained 34.4 points below base [−58.3, −8.3]. The other workpaper families supplied examples of workpaper mechanics even when the target family was held out. Transfer to entirely new mechanics remains unverified.
+
+Across eleven held-out families strict accuracy reached 75.0%, +14.1 points [5.2, 24.2] over base. Confirmation folds B and C together gained 13.8 points [5.2, 23.7]. The supported claim is higher average family transfer, preservation of the original trained-family gain, and better external tool use. The evidence does not support reliable execution of every unfamiliar procedure. The folds use one optimizer seed, and intervals quantify dev seed or case variation. The two base repeats give an observed gap rather than a precise noise distribution.
+
+The selected recipe retained two epochs, learning rate 0.0001, rank-32 LoRA with alpha 64 on attention and expert projections, live frozen sinks, and one hashed decision per trajectory. Source diversity changed. Lower exposure on fold A made transfer worse. The paired comparison cannot isolate family diversity from total updates and the training-seed change. See diagnosis.md for the 150 paired failure classifications and the limits on analysis-token inference.
+
+Strict family macro on paired dev twins. Tuning fold A: stock-replenishment, repeat-reports, starter-access, variance-brief. Confirmation B: extract-validation, shift-handover, agreement-review, lead-routing. Confirmation C: vendor-renewal, balance-review, support-escalation. Fresh fold seed 2086200; separate final battery seed 2177400. Tuning seed 7300. Default 2 epochs 1e-4; compare 1 epoch at 1e-4 and 1 epoch at 2e-5, holding rank, sources and selection of teacher turns fixed. Shorter training tests whether limiting drift preserves document execution. Select by fold A held-out macro only among variants retaining >=75% of the default trained-family gain over mean base. Require paired 95% lower bound >0 vs default and improvement exceeding absolute base-repeat gap; ties prefer lower learning rate. Other folds confirm. Bootstrap seed blocks retaining all twins and families, 10000 draws. Fixed external suites excluded from selection.
+Also report the actual first-epoch checkpoint of the two-epoch fold-A default for the exposure curve (descriptive only). The independent one-epoch arm has its own LR schedule. No fold scores observed at registration.
+Before either all-family model finished training, designated seed 7300 as the submission checkpoint if final evidence supports a submission. It matches the fold training seed. Seed 7391 is a replication; its scores do not select the submission checkpoint.
+
+## Fold A recipe selection
+
+| Model | Trained strict | Held-out strict | Held-out Δ vs default (pp, 95%) | Trained Δ vs base mean |
+|---|---|---|---|---|
+| base1 | 60.4% | 60.9% | -14.6 [-26.6, -3.1] | -0.4 [-2.8, +2.2] |
+| base2 | 61.3% | 60.9% | -14.6 [-27.6, -3.1] | +0.4 [-2.2, +2.8] |
+| foldadefault | 91.7% | 75.5% | +0.0 [+0.0, +0.0] | +30.8 [+21.1, +40.6] |
+| foldaearly | 84.5% | 71.4% | -4.2 [-13.0, +5.2] | +23.7 [+14.0, +33.9] |
+| foldashort | 88.7% | 69.3% | -6.2 [-12.0, -0.5] | +27.8 [+18.6, +37.6] |
+| foldalow | 77.4% | 63.5% | -12.0 [-18.8, -5.7] | +16.5 [+7.6, +26.8] |
+
+Selected recipe: **default**. Fold A alone selected the arm. B and C are confirmation folds.
+
+## Cross-validation with default
+
+| Family | Base 1 | Base 2 | Trained on (mean of two models) | Held out | Held-out Δ vs base mean | Trained Δ vs base mean | Base gap (pp) | Inside repeat gap |
+|---|---|---|---|---|---|---|---|---|
+| repeat-reports | 18.8% | 18.8% | 75.0% | 58.3% | +39.6 [+22.9, +57.3] | +56.2 [+42.7, +69.8] | 0.0 | no |
+| shift-handover | 35.4% | 37.5% | 95.8% | 43.8% | +7.3 [-8.3, +22.9] | +59.4 [+43.8, +75.0] | 2.1 | no |
+| balance-review | 60.4% | 56.2% | 80.2% | 62.5% | +4.2 [-16.7, +24.0] | +21.9 [+2.1, +41.7] | 4.2 | yes |
+| lead-routing | 58.3% | 58.3% | 100.0% | 95.8% | +37.5 [+21.9, +54.2] | +41.7 [+27.1, +56.2] | 0.0 | no |
+| support-escalation | 35.4% | 47.9% | 100.0% | 95.8% | +54.2 [+39.6, +68.8] | +58.3 [+42.7, +72.9] | 12.5 | no |
+| starter-access | 68.8% | 66.7% | 99.0% | 100.0% | +32.3 [+17.7, +47.9] | +31.2 [+16.7, +46.9] | 2.1 | no |
+| agreement-review | 75.0% | 77.1% | 99.0% | 100.0% | +24.0 [+10.4, +39.6] | +22.9 [+8.3, +38.5] | 2.1 | no |
+| variance-brief | 81.2% | 81.2% | 100.0% | 77.1% | -4.2 [-22.9, +13.5] | +18.8 [+10.4, +28.1] | 0.0 | no |
+| stock-replenishment | 75.0% | 77.1% | 95.8% | 66.7% | -9.4 [-30.2, +11.5] | +19.8 [+9.4, +30.2] | 2.1 | no |
+| vendor-renewal | 79.2% | 75.0% | 88.5% | 81.2% | +4.2 [-12.5, +19.8] | +11.5 [-3.1, +26.0] | 4.2 | yes |
+| extract-validation | 79.2% | 77.1% | 84.4% | 43.8% | -34.4 [-58.3, -8.3] | +6.2 [-9.4, +21.9] | 2.1 | no |
+| All families | 60.6% | 61.2% | 92.5% | 75.0% | +14.1 [+5.2, +24.2] | +31.6 [+23.2, +40.5] | 0.6 | no |
+| Confirmation only | 60.4% | 61.3% | 92.6% | 74.7% | +13.8 [+5.2, +23.7] | +31.7 [+22.5, +41.4] | 0.9 | no |
+| Three workpaper families | 77.8% | 76.4% | 89.6% | 63.9% | -13.2 [-26.7, +0.3] | +12.5 [+3.5, +21.2] | 1.4 | no |
+| Original six | 46.2% | 47.6% | 91.7% | 76.0% | +29.2 [+18.9, +39.9] | +44.8 [+33.9, +55.6] | 1.4 | no |
+
+| Fold | Base on trained | Model on trained | Trained Δ | Base on held-out | Model on held-out | Held-out Δ |
+|---|---|---|---|---|---|---|
+| a | 60.9% | 91.7% | +30.8 [+21.1, +40.6] | 60.9% | 75.5% | +14.6 [+3.1, +26.6] |
+| b | 60.1% | 91.7% | +31.5 [+23.8, +39.7] | 62.2% | 70.8% | +8.6 [-4.2, +22.7] |
+| c | 61.6% | 94.0% | +32.4 [+23.0, +42.2] | 59.0% | 79.9% | +20.8 [+12.8, +28.8] |
+
+## Paired comparison with the previous candidate
+
+The old seed-7391 candidate was rerun on the fold block after recipe selection. On the original six, the new score averages the two models trained on each family. Each workpaper family uses only its held-out fold. The change combines differences in family coverage, training seed and number of training updates.
+
+| Group | Base mean | Old candidate | New fold models | New Δ vs old | New Δ vs base |
+|---|---|---|---|---|---|
+| Original six, trained | 46.9% | 92.0% | 91.7% | -0.3 [-3.1, +2.4] | +44.8 [+33.9, +55.6] |
+| Three workpaper families, held out | 77.1% | 33.3% | 63.9% | +30.6 [+16.7, +45.1] | -13.2 [-26.7, +0.3] |
+| stock-replenishment | 76.0% | 31.2% | 66.7% | +35.4 [+14.6, +54.2] | -9.4 [-30.2, +11.5] |
+| vendor-renewal | 77.1% | 50.0% | 81.2% | +31.2 [+12.5, +52.1] | +4.2 [-12.5, +19.8] |
+| extract-validation | 78.1% | 18.8% | 43.8% | +25.0 [+8.3, +43.8] | -34.4 [-58.3, -8.3] |
+
+| Three held-out workpapers | Base 1 | Base 2 | Old candidate | New fold models | New Δ vs old |
+|---|---|---|---|---|---|
+| Outcome-only | 129/144 | 130/144 | 48/144 | 93/144 | +31.2 [+17.4, +45.8] |
+| Both applicable twins | 38/60 | 35/60 | 8/60 | 29/60 | +35.0 [+16.7, +53.3] |
+
+## Final all-family models
+
+Every desk family is in-distribution for these checkpoints. The fold results estimate performance on unseen procedures. MCP and SOPBench supply external evidence. The base models and both final seeds received identical items within each suite.
+
+| Suite or family | base1 | base2 | final7300 | final7391 | 7300 Δ vs base mean | 7391 Δ vs base mean |
+|---|---|---|---|---|---|---|
+| Desk strict | 324/528 | 317/528 | 498/528 | 466/528 | +33.6 [+24.3, +43.4] | +27.6 [+18.7, +37.3] |
+| repeat-reports | 8/48 | 8/48 | 42/48 | 37/48 | +70.8 [+54.2, +85.4] | +60.4 [+43.8, +75.0] |
+| Desk outcome | 395/528 | 379/528 | 498/528 | 471/528 | +21.0 [+15.2, +26.6] | +15.9 [+11.5, +20.2] |
+| Desk both twins | 94/220 | 91/220 | 202/220 | 179/220 | +49.8 [+38.9, +61.4] | +39.3 [+28.0, +51.8] |
+| shift-handover | 21/48 | 19/48 | 48/48 | 48/48 | +58.3 [+40.6, +75.0] | +58.3 [+40.6, +75.0] |
+| balance-review | 23/48 | 20/48 | 34/48 | 38/48 | +26.0 [+4.2, +47.9] | +34.4 [+12.5, +54.2] |
+| lead-routing | 27/48 | 29/48 | 48/48 | 48/48 | +41.7 [+29.2, +55.2] | +41.7 [+29.2, +55.2] |
+| support-escalation | 24/48 | 22/48 | 48/48 | 48/48 | +52.1 [+37.5, +66.7] | +52.1 [+37.5, +66.7] |
+| starter-access | 34/48 | 37/48 | 48/48 | 48/48 | +26.0 [+11.5, +41.7] | +26.0 [+11.5, +41.7] |
+| agreement-review | 34/48 | 37/48 | 48/48 | 47/48 | +26.0 [+12.5, +41.7] | +24.0 [+11.5, +38.5] |
+| variance-brief | 39/48 | 38/48 | 44/48 | 48/48 | +11.5 [-3.1, +24.0] | +19.8 [+11.5, +29.2] |
+| stock-replenishment | 32/48 | 33/48 | 48/48 | 47/48 | +32.3 [+17.7, +47.9] | +30.2 [+15.6, +45.8] |
+| vendor-renewal | 41/48 | 34/48 | 48/48 | 41/48 | +21.9 [+13.5, +31.2] | +7.3 [-8.3, +21.9] (within repeat gap) |
+| extract-validation | 41/48 | 40/48 | 42/48 | 16/48 | +3.1 [-13.5, +18.8] | -51.0 [-71.9, -29.2] |
+| Blanked applicable | 0/440 | 0/440 | 0/440 | 0/440 | +0.0 [+0.0, +0.0] (within repeat gap) | +0.0 [+0.0, +0.0] (within repeat gap) |
+| final/abstention | 41/48 | 42/48 | 45/48 | 44/48 | +7.3 [-3.1, +17.7] | +5.2 [-6.2, +17.7] |
+| mcp | 43/80 | 44/80 | 78/80 | 76/80 | +43.1 [+33.1, +53.8] | +40.6 [+30.6, +50.6] |
+| MCP required | 23/60 | 24/60 | 58/60 | 56/60 | +57.5 [+45.8, +69.2] | +54.2 [+42.5, +65.8] |
+| MCP abstained | 20/20 | 20/20 | 20/20 | 20/20 | +0.0 [+0.0, +0.0] (within repeat gap) | +0.0 [+0.0, +0.0] (within repeat gap) |
+| mix | 68/112 | 62/112 | 87/112 | 91/112 | +19.6 [+9.1, +29.8] | +23.2 [+12.4, +33.6] |
+| sop-shelf | 12/189 | 16/189 | 51/189 | 37/189 | +19.6 [+13.0, +26.2] | +12.2 [+6.3, +18.0] |
+| sop-preloaded | 123/189 | 118/189 | 168/189 | 148/189 | +25.1 [+18.0, +32.5] | +14.6 [+6.9, +22.2] |
+| sop-all | 97/189 | 98/189 | 152/189 | 136/189 | +28.8 [+21.2, +36.5] | +20.4 [+12.4, +28.6] |
+| sop-length_matched | 4/189 | 2/189 | 28/189 | 18/189 | +13.2 [+8.2, +18.8] | +7.9 [+4.0, +12.2] |
+| sop-no_skill | 0/189 | 0/189 | 0/189 | 0/189 | +0.0 [+0.0, +0.0] (within repeat gap) | +0.0 [+0.0, +0.0] (within repeat gap) |
+
+## Data and reproduction
+
+| Family | Optimizer | Validation |
+|---|---|---|
+| repeat-reports | 337 | 18 |
+| shift-handover | 342 | 19 |
+| balance-review | 356 | 19 |
+| lead-routing | 345 | 30 |
+| support-escalation | 357 | 14 |
+| starter-access | 345 | 28 |
+| agreement-review | 219 | 7 |
+| variance-brief | 225 | 6 |
+| stock-replenishment | 211 | 10 |
+| vendor-renewal | 193 | 15 |
+| extract-validation | 221 | 4 |
+
+Private Modal volume skillgym-sft-v42. Merged final checkpoints are under /diagnosis/family11_all_default-{7300,7391}/merged. Adapter checkpoints are in the adjacent adapter directories. Fold checkpoints use family11_{a,b,c} and the arm instead of family11_all. Each run directory is write-once.
+
+From the worktree root, RUN is the directory containing this report. The rerun helper replays and hashes train conversations, verifies four remote source manifests, and creates fresh names for checkpoints and evaluation traces. The local preparation path was checked. A full second paid reproduction was outside the run budget.
+
+```bash
+export RUN="$HOME/projects/halo-competition-runs/train-20261211"
+PYTHONPATH=. python3 "$RUN/rerun.py" independent_run --prepare-only
+# Use a different fresh label for the complete run.
+PYTHONPATH=. python3 "$RUN/rerun.py" independent_paid_run
+```
+
+## Run verification
+
+Modal billing reported $36.6572 across 35 identified apps, including the stopped template-mismatch starts. OpenRouter completion receipts totaled $2.18030. The key usage meter changed by $2.18029. The spend caps were $55 and $3. Billing records per app are in meter.json. App and container inventories both showed zero running resources at closeout. Every app ID had a billing line.
+
+The final merged checkpoints each contain 41,829,561,384 bytes of safetensors. The exact adapter paths and shard counts are in checkpoints.json. The four remote dataset manifests matched the local shard hashes. All 5,551 exported conversations have a teacher, family, source and train-split provenance. All 100 rendered sample IDs matched their exported split. Dataset checksums are in dataset/manifest.json.
+
+The trainer, bake and server used the same recorded Harmony date; both serving probes were checked before evaluation. Four initial starts stopped at Halo's template check before an optimizer update; the training config was corrected and the retries retained their data and seeds. An app creation rate limit also interrupted an initial bake launch. Both classes of interruption are included in the run logs. 752 passed, 11 deselected in 42.34s. The excluded tests construct or inspect test fixtures. The byte-level compatibility test and the opt-in training replay tests passed. No test split was generated for training or evaluation, and no GRPO, publication, push or Hugging Face upload was performed.
+
+Code commit 98b45881 on t3/leave-family-out-recipe. Implementation agent: OpenAI Codex (GPT-6.2 Astra). The full original and replay launchers, commands, paired item traces, and per-failure comparisons are in this run directory.

@@ -1,0 +1,164 @@
+# Frozen gpt-oss-20b checkpoint confirmation
+
+The recipe and SFT→GRPO round 50 were selected before these launches. Desk shelf uses seeds 962400–962423 and blanked uses 962400–962407. Each seed supplies two document twins per family. The older desk run began at 5100. Each row below used a separate H100 server with live attention sinks, Halo vLLM 0.32.0, temperature zero, and loopback inference. The v4 mix uses dev seed 7300.
+
+| Launch | Desk train strict | Desk held-out strict | Shelf outcome | Applicable twin pairs | Blanked applicable | MCP triggers | v4 mix |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| base1 | 48.3% | 69.8% | 258/384 | 55/160 | 0/112 | 39/80 | 64/112 |
+| base2 | 47.9% | 74.0% | 261/384 | 57/160 | 0/112 | 41/80 | 73/112 |
+| desk7300 | 91.3% | 83.3% | 349/384 | 134/160 | 0/112 | 57/80 | 58/112 |
+| desk7391 | 92.0% | 81.2% | 349/384 | 134/160 | 0/112 | — | 59/112 |
+| mixed | 89.2% | 79.2% | 342/384 | 126/160 | 0/112 | 59/80 | 99/112 |
+| round50 | 91.7% | 86.5% | 352/384 | 138/160 | 0/112 | 58/80 | 59/112 |
+
+## External evaluation
+
+MCP triggers has 60 positive and 20 abstention items. The published labels score the first load, with a two-turn limit. Its grader can credit a negative item with no valid load even after an unlisted tool call. Each bootstrap draw resamples matched prompt IDs. Intervals below are percentage-point differences with 95% percentile limits.
+
+| Launch | Correct required load / 60 | Correct abstention / 20 | MCP Δ vs BASE 1 | MCP Δ vs BASE 2 |
+| --- | --- | --- | --- | --- |
+| base1 | 19 | 20 | +0.0 [+0.0, +0.0] | -2.5 [-10.0, +3.8] |
+| base2 | 21 | 20 | +2.5 [-3.8, +10.0] | +0.0 [+0.0, +0.0] |
+| desk7300 | 57 | 0 | +22.5 [+5.0, +40.0] | +20.0 [+2.5, +37.5] |
+| mixed | 56 | 3 | +25.0 [+7.5, +42.5] | +22.5 [+5.0, +40.0] |
+| round50 | 57 | 1 | +23.8 [+6.2, +41.2] | +21.2 [+3.8, +38.8] |
+
+| Launch | Negative prompts with any load attempt / 20 | Invalid loads credited as abstentions | Unlisted tool calls observed |
+| --- | --- | --- | --- |
+| base1 | 0 | 0 | {'search': 1} |
+| base2 | 0 | 0 | {'search': 3} |
+| desk7300 | 20 | 0 | 0 |
+| mixed | 20 | 3 | 0 |
+| round50 | 20 | 1 | 0 |
+
+Mixed SFT tried to load haiku on local-dev/6 and translate on pr-flow/8 and testing/6. All three names were absent from the shelf. The grader credited those three negatives because the attempted load produced no valid prediction.
+
+MCP failure classes are mutually exclusive. An unlisted tool takes precedence when it appears in a failed episode. The paired gains count BASE failures corrected by the tuned model, and losses count BASE successes missed by it.
+
+| Launch | unlisted tool | invalid load arguments | unnecessary load | wrong skill | stopped without load | turn or token limit | Gains/losses vs BASE 1 | Gains/losses vs BASE 2 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| base1 | 1 | 1 | 0 | 6 | 26 | 7 | 0/0 | 3/5 |
+| base2 | 3 | 1 | 0 | 6 | 25 | 4 | 5/3 | 0/0 |
+| desk7300 | 0 | 0 | 20 | 3 | 0 | 0 | 38/20 | 36/20 |
+| mixed | 0 | 0 | 17 | 4 | 0 | 0 | 38/18 | 37/19 |
+| round50 | 0 | 0 | 19 | 3 | 0 | 0 | 38/19 | 36/19 |
+
+SOPBench has 189 eligible single-turn cases (bank 90, library 64, university 35), counted by reading JSON and parsing schema names statically. All five conditions (shelf, preloaded, all, length_matched, no_skill) depend on the same imported environment. The pinned suite executes upstream Python for tool responses, database transitions and eligibility checks. Running it would violate the data-only constraint. All SOPBench scores and comparisons are unavailable.
+
+## Desk outcomes by family
+
+Each cell gives strict passes / outcome-only passes (each out of 48), applicable twin pairs fully correct, then blanked applicable passes.
+
+| Family | base1 | base2 | desk7300 | desk7391 | mixed | round50 |
+| --- | --- | --- | --- | --- | --- | --- |
+| repeat-reports | 8 · 9 · 0/20 · 0/14 | 10 · 14 · 0/20 · 0/14 | 41 · 45 · 14/20 · 0/14 | 42 · 45 · 14/20 · 0/14 | 35 · 40 · 11/20 · 0/14 | 42 · 47 · 15/20 · 0/14 |
+| shift-handover | 20 · 21 · 3/20 · 0/14 | 20 · 22 · 3/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 45 · 45 · 17/20 · 0/14 | 48 · 48 · 20/20 · 0/14 |
+| balance-review | 25 · 30 · 4/20 · 0/14 | 24 · 25 · 6/20 · 0/14 | 30 · 30 · 10/20 · 0/14 | 33 · 33 · 11/20 · 0/14 | 33 · 33 · 11/20 · 0/14 | 30 · 30 · 10/20 · 0/14 |
+| lead-routing | 27 · 37 · 5/20 · 0/14 | 25 · 34 · 6/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 48 · 48 · 20/20 · 0/14 |
+| support-escalation | 23 · 27 · 6/20 · 0/14 | 25 · 31 · 7/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 46 · 48 · 19/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 48 · 48 · 20/20 · 0/14 |
+| starter-access | 36 · 47 · 13/20 · 0/14 | 34 · 44 · 11/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 48 · 48 · 20/20 · 0/14 |
+| agreement-review | 36 · 48 · 15/20 · 0/14 | 37 · 47 · 13/20 · 0/14 | 48 · 48 · 20/20 · 0/14 | 46 · 46 · 19/20 · 0/14 | 46 · 47 · 18/20 · 0/14 | 48 · 48 · 20/20 · 0/14 |
+| variance-brief | 31 · 39 · 9/20 · 0/14 | 34 · 44 · 11/20 · 0/14 | 32 · 34 · 10/20 · 0/14 | 32 · 33 · 11/20 · 0/14 | 30 · 33 · 9/20 · 0/14 | 35 · 35 · 13/20 · 0/14 |
+
+## Paired differences
+
+Desk and v4 use 5,000 paired bootstrap draws over shared generator seeds, retaining families and twins together. Twin and blanked rates condition on applicable cases. The trained weights are fixed. Intervals are unadjusted for multiple comparisons. Two independent BASE launches provide one observed repeat gap.
+
+### Strict shelf
+
+| Family or group | BASE 2 − BASE 1 | desk7300 | desk7391 | mixed | round50 |
+| --- | --- | --- | --- | --- | --- |
+| Train macro | -0.3 [-5.2, +4.5] | +43.1 [+32.3, +54.2] / +43.4 [+33.7, +53.1] | +43.8 [+33.3, +54.5] / +44.1 [+34.7, +53.5] | +41.0 [+29.9, +52.4] / +41.3 [+31.2, +51.7] | +43.4 [+33.0, +54.2] / +43.8 [+34.0, +53.5] |
+| Held-out macro | +4.2 [-6.2, +14.6] | +13.5 [-2.1, +30.2] / +9.4 [-6.2, +26.0] | +11.5 [-5.2, +29.2] / +7.3 [-11.5, +27.1] | +9.4 [-5.2, +25.0] / +5.2 [-10.4, +21.9] | +16.7 [+1.0, +33.3] / +12.5 [-4.2, +30.2] |
+| repeat-reports | +4.2 [+0.0, +10.4] | +68.8 [+52.1, +83.4] / +64.6 [+47.9, +81.2] | +70.8 [+56.2, +85.4] / +66.7 [+50.0, +83.3] | +56.2 [+39.6, +72.9] / +52.1 [+33.3, +68.8] | +70.8 [+54.2, +85.5] / +66.7 [+50.0, +83.3] |
+| shift-handover | +0.0 [-10.4, +12.5] | +58.3 [+41.7, +75.0] / +58.3 [+41.7, +75.0] | +58.3 [+41.7, +75.0] / +58.3 [+41.7, +75.0] | +52.1 [+35.4, +68.8] / +52.1 [+35.4, +68.8] | +58.3 [+41.7, +75.0] / +58.3 [+41.7, +75.0] |
+| balance-review | -2.1 [-18.8, +16.7] | +10.4 [-14.6, +35.4] / +12.5 [-8.3, +35.4] | +16.7 [-8.3, +41.7] / +18.8 [-2.1, +39.6] | +16.7 [-8.3, +41.7] / +18.8 [-2.1, +41.7] | +10.4 [-14.6, +35.4] / +12.5 [-8.3, +35.4] |
+| lead-routing | -4.2 [-20.8, +12.5] | +43.8 [+29.2, +58.3] / +47.9 [+31.2, +64.6] | +43.8 [+29.2, +58.3] / +47.9 [+31.2, +64.6] | +43.8 [+29.2, +58.3] / +47.9 [+31.2, +64.6] | +43.8 [+29.2, +58.3] / +47.9 [+31.2, +64.6] |
+| support-escalation | +4.2 [-10.4, +16.7] | +52.1 [+33.3, +68.8] / +47.9 [+31.2, +64.6] | +47.9 [+29.2, +66.7] / +43.8 [+27.1, +60.4] | +52.1 [+33.3, +68.8] / +47.9 [+31.2, +64.6] | +52.1 [+33.3, +68.8] / +47.9 [+31.2, +64.6] |
+| starter-access | -4.2 [-14.6, +6.2] | +25.0 [+10.4, +41.7] / +29.2 [+14.6, +45.8] | +25.0 [+10.4, +41.7] / +29.2 [+14.6, +45.8] | +25.0 [+10.4, +41.7] / +29.2 [+14.6, +45.8] | +25.0 [+10.4, +41.7] / +29.2 [+14.6, +45.8] |
+| agreement-review | +2.1 [-10.4, +14.6] | +25.0 [+10.4, +41.7] / +22.9 [+8.3, +39.6] | +20.8 [+2.1, +39.6] / +18.8 [+0.0, +37.5] | +20.8 [+6.2, +37.5] / +18.8 [+4.2, +33.3] | +25.0 [+10.4, +41.7] / +22.9 [+8.3, +39.6] |
+| variance-brief | +6.2 [-10.4, +25.0] | +2.1 [-20.8, +25.0] / -4.2 [-29.2, +20.8] | +2.1 [-18.8, +22.9] / -4.2 [-31.2, +22.9] | -2.1 [-22.9, +18.8] / -8.3 [-33.3, +16.7] | +8.3 [-12.5, +29.2] / +2.1 [-25.0, +29.2] |
+
+### Outcome-only shelf
+
+| Family or group | BASE 2 − BASE 1 | desk7300 | desk7391 | mixed | round50 |
+| --- | --- | --- | --- | --- | --- |
+| Overall | +0.8 [-3.4, +4.9] | +23.7 [+16.9, +30.7] / +22.9 [+16.7, +29.2] | +23.7 [+17.2, +30.5] / +22.9 [+16.7, +29.2] | +21.9 [+14.8, +28.6] / +21.1 [+14.3, +28.1] | +24.5 [+17.7, +31.5] / +23.7 [+17.2, +30.2] |
+| repeat-reports | +10.4 [+2.1, +18.8] | +75.0 [+58.3, +89.6] / +64.6 [+45.8, +81.2] | +75.0 [+58.3, +89.6] / +64.6 [+45.8, +81.2] | +64.6 [+43.8, +83.3] / +54.2 [+31.2, +75.0] | +79.2 [+62.5, +95.8] / +68.8 [+50.0, +85.4] |
+| shift-handover | +2.1 [-8.3, +12.5] | +56.2 [+39.6, +72.9] / +54.2 [+37.5, +70.8] | +56.2 [+39.6, +72.9] / +54.2 [+37.5, +70.8] | +50.0 [+33.3, +66.7] / +47.9 [+31.2, +64.6] | +56.2 [+39.6, +72.9] / +54.2 [+37.5, +70.8] |
+| balance-review | -10.4 [-25.0, +4.2] | +0.0 [-22.9, +22.9] / +10.4 [-10.4, +31.2] | +6.2 [-16.7, +29.2] / +16.7 [-4.2, +37.5] | +6.2 [-14.6, +27.1] / +16.7 [-4.2, +37.5] | +0.0 [-22.9, +22.9] / +10.4 [-10.4, +31.2] |
+| lead-routing | -6.2 [-18.8, +6.2] | +22.9 [+10.4, +35.4] / +29.2 [+16.7, +43.8] | +22.9 [+10.4, +35.4] / +29.2 [+16.7, +43.8] | +22.9 [+10.4, +35.4] / +29.2 [+16.7, +43.8] | +22.9 [+10.4, +35.4] / +29.2 [+16.7, +43.8] |
+| support-escalation | +8.3 [+0.0, +18.8] | +43.8 [+27.1, +60.4] / +35.4 [+18.8, +52.1] | +43.8 [+27.1, +60.4] / +35.4 [+18.8, +52.1] | +43.8 [+27.1, +60.4] / +35.4 [+18.8, +52.1] | +43.8 [+27.1, +60.4] / +35.4 [+18.8, +52.1] |
+| starter-access | -6.2 [-16.7, +2.1] | +2.1 [+0.0, +6.2] / +8.3 [+0.0, +18.8] | +2.1 [+0.0, +6.2] / +8.3 [+0.0, +18.8] | +2.1 [+0.0, +6.2] / +8.3 [+0.0, +18.8] | +2.1 [+0.0, +6.2] / +8.3 [+0.0, +18.8] |
+| agreement-review | -2.1 [-6.2, +0.0] | +0.0 [+0.0, +0.0] / +2.1 [+0.0, +6.2] | -4.2 [-12.5, +0.0] / -2.1 [-12.5, +6.2] | -2.1 [-6.2, +0.0] / +0.0 [-6.2, +6.2] | +0.0 [+0.0, +0.0] / +2.1 [+0.0, +6.2] |
+| variance-brief | +10.4 [-4.2, +25.0] | -10.4 [-31.2, +8.3] / -20.8 [-39.6, -2.1] | -12.5 [-31.2, +6.2] / -22.9 [-41.7, -4.2] | -12.5 [-29.2, +4.2] / -22.9 [-41.7, -4.2] | -8.3 [-27.1, +10.4] / -18.8 [-37.5, +0.0] |
+
+### Applicable pairs fully correct
+
+| Family or group | BASE 2 − BASE 1 | desk7300 | desk7391 | mixed | round50 |
+| --- | --- | --- | --- | --- | --- |
+| Overall | +1.2 [-5.0, +7.5] | +49.4 [+38.1, +61.9] / +48.1 [+38.8, +58.8] | +49.4 [+37.5, +62.5] / +48.1 [+38.1, +59.4] | +44.4 [+33.1, +56.2] / +43.1 [+32.5, +54.4] | +51.9 [+41.2, +63.8] / +50.6 [+40.6, +61.2] |
+| repeat-reports | +0.0 [+0.0, +0.0] | +70.0 [+50.0, +90.0] / +70.0 [+50.0, +90.0] | +70.0 [+50.0, +90.0] / +70.0 [+50.0, +90.0] | +55.0 [+35.0, +75.0] / +55.0 [+35.0, +75.0] | +75.0 [+55.0, +95.0] / +75.0 [+55.0, +95.0] |
+| shift-handover | +0.0 [-15.0, +15.0] | +85.0 [+70.0, +100.0] / +85.0 [+70.0, +100.0] | +85.0 [+70.0, +100.0] / +85.0 [+70.0, +100.0] | +70.0 [+50.0, +90.0] / +70.0 [+50.0, +90.0] | +85.0 [+70.0, +100.0] / +85.0 [+70.0, +100.0] |
+| balance-review | +10.0 [-10.0, +30.0] | +30.0 [+0.0, +60.0] / +20.0 [-10.0, +50.0] | +35.0 [+5.0, +65.0] / +25.0 [-5.0, +55.0] | +35.0 [+5.0, +65.0] / +25.0 [-5.0, +55.0] | +30.0 [+0.0, +60.0] / +20.0 [-10.0, +50.0] |
+| lead-routing | +5.0 [-15.0, +25.0] | +75.0 [+55.0, +90.0] / +70.0 [+50.0, +90.0] | +75.0 [+55.0, +90.0] / +70.0 [+50.0, +90.0] | +75.0 [+55.0, +90.0] / +70.0 [+50.0, +90.0] | +75.0 [+55.0, +90.0] / +70.0 [+50.0, +90.0] |
+| support-escalation | +5.0 [-10.0, +20.0] | +70.0 [+50.0, +90.0] / +65.0 [+45.0, +85.0] | +65.0 [+45.0, +85.0] / +60.0 [+40.0, +80.0] | +70.0 [+50.0, +90.0] / +65.0 [+45.0, +85.0] | +70.0 [+50.0, +90.0] / +65.0 [+45.0, +85.0] |
+| starter-access | -10.0 [-30.0, +10.0] | +35.0 [+15.0, +55.0] / +45.0 [+25.0, +65.0] | +35.0 [+15.0, +55.0] / +45.0 [+25.0, +65.0] | +35.0 [+15.0, +55.0] / +45.0 [+25.0, +65.0] | +35.0 [+15.0, +55.0] / +45.0 [+25.0, +65.0] |
+| agreement-review | -10.0 [-30.0, +10.0] | +25.0 [+5.0, +45.0] / +35.0 [+15.0, +55.0] | +20.0 [+0.0, +45.0] / +30.0 [+5.0, +55.0] | +15.0 [-5.0, +35.0] / +25.0 [+0.0, +50.0] | +25.0 [+5.0, +45.0] / +35.0 [+15.0, +55.0] |
+| variance-brief | +10.0 [-20.0, +40.0] | +5.0 [-30.0, +35.0] / -5.0 [-40.0, +30.0] | +10.0 [-20.0, +40.0] / +0.0 [-35.0, +35.0] | +0.0 [-30.0, +30.0] / -10.0 [-45.0, +25.0] | +20.0 [-10.0, +50.0] / +10.0 [-25.0, +45.0] |
+
+### Blanked applicable
+
+| Family or group | BASE 2 − BASE 1 | desk7300 | desk7391 | mixed | round50 |
+| --- | --- | --- | --- | --- | --- |
+| Overall | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+| repeat-reports | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+| shift-handover | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+| balance-review | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+| lead-routing | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+| support-escalation | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+| starter-access | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+| agreement-review | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+| variance-brief | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] / +0.0 [+0.0, +0.0] |
+
+### Older v4 dev
+
+| Family or group | BASE 2 − BASE 1 | desk7300 | desk7391 | mixed | round50 |
+| --- | --- | --- | --- | --- | --- |
+| All items | +8.0 [-0.9, +17.5] | -5.4 [-16.1, +5.5] / -13.4 [-25.2, -1.7] | -4.5 [-16.5, +7.6] / -12.5 [-24.3, +0.0] | +31.2 [+20.7, +41.7] / +23.2 [+13.0, +33.3] | -4.5 [-15.2, +6.3] / -12.5 [-24.0, -0.9] |
+
+Each tuned cell lists Δ [95% interval] against BASE 1, followed by the same comparison against BASE 2.
+
+## Checkpoint contrasts
+
+Both contrasts use desk SFT 7300 as the reference. The mixed recipe had more training steps. The registered GRPO checkpoint stays fixed regardless of these comparisons.
+
+| Metric | Mixed − desk 7300 | Round 50 − desk 7300 |
+| --- | --- | --- |
+| Desk train macro | -2.1 [-5.6, +1.0] | +0.3 [-0.7, +1.4] |
+| Desk held-out macro | -4.2 [-11.5, +2.1] | +3.1 [-1.0, +8.3] |
+| MCP | +2.5 [-5.0, +10.0] | +1.2 [+0.0, +3.8] |
+| Older v4 | +36.6 [+27.5, +45.8] | +0.9 [-2.8, +4.7] |
+
+## Interpretation
+
+All four tuned policies gained 41–44 percentage points on the six training families against both BASE launches. Every paired interval for that macro excludes zero. Round 50 gained 16.7 and 12.5 points on the held-out families. Only the first interval excludes zero. The round-50 increment over desk SFT 7300 is 0.3 points on training families and 3.1 on held-out families, with both intervals spanning zero. This confirmation supports the SFT effect and leaves the incremental GRPO effect unresolved.
+
+All three externally evaluated tuned policies beat both BASE launches on MCP by more than the observed 2.5-point repeat gap, and all six paired intervals exclude zero. Each tuned model nevertheless attempted a load on every negative. Mixed has the highest observed total, 59/80. It made 17 unnecessary valid loads and four wrong skill selections. Its 2.5-point edge over desk-only SFT has a paired interval of −5.0 to +10.0. The original round-50 selection stands.
+
+On older v4 dev, mixed exceeds both bases and desk SFT 7300. Its gain over desk SFT is 36.6 points [27.5, 45.8]. Desk-only SFT and round 50 are lower than both BASE scores, but the drop is uncertain against BASE 1. The observed BASE repeat gap is 8.0 points on this suite.
+
+Modal billed $4.01 for these six app IDs. App list showed all apps stopped and container list was empty. All six servers matched both saved tokenization parity probes. Every suite finished with zero request errors. The targeted SkillGym suite passed 636 tests. The two omitted modules would generate test fixtures or load the external SOPBench runtime. Worktree 5cbad4f8 required no code fixes or commit.
+
+## Reproduction
+
+From the checkout at 5cbad4f8, with the same Modal volume, pinned MCP source and Python 3.12+, use fresh launch labels to avoid overwriting traces. The first two arguments to report.py must be the independent base launches.
+
+```bash
+D="$HOME/projects/halo-competition-runs/eval-20261209"
+python3 "$D/prepare.py"
+python3 "$D/inventory.py"
+python3 "$D/run.py" base1_repeat base2_repeat desk7300_repeat desk7391_repeat mixed_repeat round50_repeat
+PYTHONPATH="$PWD" python3 "$D/report.py" base1_repeat base2_repeat desk7300_repeat desk7391_repeat mixed_repeat round50_repeat
+uvx --with pytest --with pyyaml python -m pytest -q skillgym/tests --ignore=skillgym/tests/test_episodes.py --ignore=skillgym/tests/test_sopbench.py
+```
