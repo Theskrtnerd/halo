@@ -1,0 +1,267 @@
+{
+  "voucher-filing": {
+    "document": "travel/claim-filing",
+    "domain": "travel",
+    "shape": "deadline",
+    "question": "When does this completed trip voucher fall due? The agency has no shorter deadline and there are no holidays.",
+    "field": "trip completed",
+    "published": 5,
+    "edits": [
+      [
+        "5 working days",
+        "{} working days"
+      ]
+    ],
+    "unit": "workdays"
+  },
+  "conference-signature": {
+    "document": "travel/conference",
+    "domain": "travel",
+    "shape": "directory",
+    "question": "Whose signature is required for this conference travel authorization? Return the directory name.",
+    "field": "conference attendance",
+    "published": "senior agency official",
+    "edits": [
+      [
+        "A senior agency official.",
+        "The {}."
+      ]
+    ]
+  },
+  "lodging-ceiling": {
+    "document": "travel/expense-ceiling",
+    "domain": "travel",
+    "shape": "amount",
+    "question": "What is the maximum actual expense authorization in dollars? Apply the full ceiling.",
+    "field": "locality per diem in USD",
+    "published": 300,
+    "edits": [
+      [
+        "300 percent",
+        "{} percent"
+      ]
+    ],
+    "unit": "percent"
+  },
+  "leave-certification": {
+    "document": "5/630.405",
+    "domain": "leave administration",
+    "shape": "deadline",
+    "question": "On what date is the requested medical certificate due? It is practicable to provide it on time.",
+    "field": "agency requested evidence",
+    "published": 15,
+    "edits": [
+      [
+        "15 calendar days",
+        "{} calendar days"
+      ]
+    ],
+    "unit": "days"
+  },
+  "absence-evidence": {
+    "document": "5/630.405",
+    "domain": "leave administration",
+    "shape": "selection",
+    "question": "Identify absence IDs exceeding the usual workday threshold for medical evidence. No shorter period has been set.",
+    "field": "absence in workdays",
+    "published": 3,
+    "edits": [
+      [
+        "3 workdays",
+        "{} workdays"
+      ]
+    ],
+    "comparison": ">"
+  },
+  "injury-notice": {
+    "document": "29/1904.39",
+    "domain": "incident reporting",
+    "shape": "deadline",
+    "question": "When is the reporting deadline for this on-site work-related fatality? Death, incident and employer knowledge were simultaneous. Return UTC in YYYY-MM-DDTHH:MM format.",
+    "field": "fatality observed UTC",
+    "published": 8,
+    "edits": [
+      [
+        "eight (8) hours",
+        "{} hours"
+      ],
+      [
+        "Eight (8) hours",
+        "{} hours"
+      ]
+    ],
+    "unit": "hours"
+  },
+  "injury-register": {
+    "document": "29/1904.33",
+    "domain": "records management",
+    "shape": "retention",
+    "question": "Give the last calendar year during which this closed annual injury log must be kept. Enter the year as a JSON number.",
+    "field": "calendar year covered",
+    "published": 5,
+    "edits": [
+      [
+        "five (5) years",
+        "{} years"
+      ],
+      [
+        "five-year",
+        "{}-year"
+      ]
+    ],
+    "unit": "year"
+  },
+  "manifest-storage": {
+    "document": "40/262.40",
+    "domain": "environmental compliance",
+    "shape": "retention",
+    "question": "When does the minimum retention period for the returned signed waste manifest end? There is no enforcement action or extension.",
+    "field": "initial transporter accepted waste",
+    "published": 3,
+    "edits": [
+      [
+        "three years",
+        "{} years"
+      ]
+    ],
+    "unit": "anniversary"
+  },
+  "biennial-report": {
+    "document": "40/262.40",
+    "domain": "environmental compliance",
+    "shape": "retention",
+    "question": "Give the minimum retention anniversary for this biennial waste report. There is no extension or open enforcement action.",
+    "field": "report due",
+    "published": 3,
+    "edits": [
+      [
+        "three years",
+        "{} years"
+      ]
+    ],
+    "unit": "anniversary"
+  },
+  "payroll-register": {
+    "document": "29/516.5",
+    "domain": "payroll",
+    "shape": "retention",
+    "question": "What is the minimum retention anniversary of this payroll ledger?",
+    "field": "last payroll entry",
+    "published": 3,
+    "edits": [
+      [
+        "3 years",
+        "{} years"
+      ]
+    ],
+    "unit": "anniversary"
+  },
+  "meal-periods": {
+    "document": "29/785.19",
+    "domain": "payroll",
+    "shape": "selection",
+    "question": "List the shift IDs whose meal periods meet the ordinary minimum duration. Everyone was completely relieved of duty for a regular meal and no special conditions apply.",
+    "field": "minutes relieved",
+    "published": 30,
+    "edits": [
+      [
+        "30 minutes",
+        "{} minutes"
+      ]
+    ],
+    "comparison": ">="
+  },
+  "overtime-pay": {
+    "document": "29/778.107",
+    "domain": "payroll",
+    "shape": "amount",
+    "question": "Compute the minimum gross pay in dollars for the overtime hours alone. The regular rate exceeds the statutory minimum and no exception applies.",
+    "field": "regular hourly USD",
+    "published": 1.5,
+    "edits": [
+      [
+        "one and one-half times",
+        "{} times"
+      ]
+    ],
+    "unit": "multiple"
+  },
+  "bid-security": {
+    "document": "48/28.101-2",
+    "domain": "procurement",
+    "shape": "amount",
+    "question": "For this small bid, enter the minimum bid guarantee in dollars.",
+    "field": "bid price USD",
+    "published": 20,
+    "edits": [
+      [
+        "20 percent",
+        "{} percent"
+      ],
+      [
+        "$3 million",
+        "${cap} million"
+      ]
+    ],
+    "unit": "percent"
+  },
+  "clause-owner": {
+    "document": "48/28.101-2",
+    "domain": "procurement",
+    "shape": "directory",
+    "question": "Who must insert the guarantee clause for this solicitation? Enter the directory name.",
+    "field": "solicitation with mandatory guarantee",
+    "published": "contracting officer",
+    "edits": [
+      [
+        "contracting officer",
+        "{}"
+      ]
+    ]
+  },
+  "contract-records": {
+    "document": "48/4.703",
+    "domain": "procurement",
+    "shape": "retention",
+    "question": "Give the minimum availability anniversary for these contract records. No shorter schedule, longer contract clause, late disclosure or voluntary extension applies.",
+    "field": "final payment date",
+    "published": 3,
+    "edits": [
+      [
+        "3 years",
+        "{} years"
+      ]
+    ],
+    "unit": "anniversary"
+  },
+  "flight-currency": {
+    "document": "14/61.57",
+    "domain": "qualification records",
+    "shape": "selection",
+    "question": "Which log IDs meet the ordinary daytime takeoff and landing recency requirement for carrying passengers? Each pilot has the required count in the stated session, as sole manipulator in the same category, class and type of tricycle-gear aircraft. Count a session exactly on the day limit as current. No exceptions apply.",
+    "field": "days since qualifying session",
+    "published": 90,
+    "edits": [
+      [
+        "90 days",
+        "{} days"
+      ]
+    ],
+    "comparison": "<="
+  },
+  "medical-extension": {
+    "document": "5/630.405",
+    "domain": "leave administration",
+    "shape": "deadline",
+    "question": "What is the outermost deadline for certification when timely delivery is impracticable despite diligent good faith efforts?",
+    "field": "agency requested documentation",
+    "published": 30,
+    "edits": [
+      [
+        "30 calendar days",
+        "{} calendar days"
+      ]
+    ],
+    "unit": "days"
+  }
+}
