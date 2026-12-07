@@ -11,11 +11,26 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from skillgym import __version__, desk
+from skillgym.desk.abstention import AbstentionItem
 from skillgym.specs import generate
 
 
 class ReplayError(ValueError):
     """A logged trajectory disagrees with its reconstructed episode."""
+
+
+def dated_harmony_template(template, probes):
+    """Keep the recorded system date when a bake or a server starts on a later day."""
+    dates = set()
+    for probe in probes:
+        match = re.search(r"^Current date: (\d{4}-\d{2}-\d{2})$", probe["rendered"], re.M)
+        if match is None:
+            raise ValueError("Missing system date in Harmony parity probe")
+        dates.add(match[1])
+    expression = 'strftime_now("%Y-%m-%d")'
+    if len(dates) != 1 or template.count(expression) != 1:
+        raise ValueError("Cannot reproduce the date in the training parity probes")
+    return template.replace(expression, json.dumps(dates.pop()))
 
 
 def harmony_messages(messages):
@@ -84,7 +99,9 @@ def combine_decision_labels(decisions):
 
 def replay(row):
     match = re.search(r"-k(2|4|8)(-a|-b)?$", row["item_id"])
-    if row.get("suite") == "desk":
+    if row.get("suite") == "desk" and row["family"] == "no-skill":
+        item = AbstentionItem(row["seed"], "train")
+    elif row.get("suite") == "desk":
         item = desk.generate(row["seed"], "train", row["family"], row["flipped"])
     elif not match or not row["item_id"].startswith("v4-"):
         raise ReplayError("item_mismatch")

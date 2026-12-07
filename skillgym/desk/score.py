@@ -4,10 +4,12 @@ import argparse
 import json
 import secrets
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from statistics import mean
 from urllib.request import urlopen
 
 from skillgym import desk, pilot
+from skillgym.desk.abstention import AbstentionItem
 from skillgym.desk.policies import solve
 from skillgym.desk_eval import family_scores, groups
 
@@ -22,7 +24,7 @@ def evaluate(options, operator):
                 row = pilot.run_episode(item, options, "")
                 if row["termination"].startswith("request_error"):
                     raise ValueError(row["termination"])
-                verdict = row["verdict"]
+                return (item.seed, item.family, item.flipped), row
             else:
                 env = item.episode(condition)
                 default = 0 if operator == "blind" or condition == "blanked" else None
@@ -31,6 +33,8 @@ def evaluate(options, operator):
 
         with ThreadPoolExecutor(options.workers) as pool:
             results[condition] = dict(pool.map(score, pilot.items(options)))
+        if operator == "endpoint" and options.out:
+            write_rows(options.out, condition, results[condition].values())
     table = family_scores(results["shelf"], results["blanked"], desk.FAMILIES)
     total = options.pairs * 2
     print(f"{operator}  dev seed {options.seed}  {options.model or ''}")  # noqa: T201
@@ -46,8 +50,30 @@ def evaluate(options, operator):
     return table
 
 
+def write_rows(out, condition, rows):
+    directory = out / condition
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / "episodes.jsonl").open("x") as stream:
+        for row in rows:
+            print(json.dumps(row), file=stream)
+
+
+def evaluate_abstention(options):
+    options.condition = "shelf"
+    items = [AbstentionItem(options.seed + i, "dev") for i in range(2 * options.pairs)]
+    with ThreadPoolExecutor(options.workers) as pool:
+        rows = list(pool.map(lambda item: pilot.run_episode(item, options, ""), items))
+    for row in rows:
+        if row["termination"].startswith("request_error"):
+            raise ValueError(row["termination"])
+    if options.out:
+        write_rows(options.out, "abstention", rows)
+    print(f"no-skill  {sum(row['verdict']['passed'] for row in rows)}/{len(rows)}")  # noqa: T201
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, help="Write dev traces under this directory")
     parser.add_argument("--base-url", default="http://localhost:8000/v1")
     parser.add_argument("--model", help="Served model ID. Inferred when the endpoint lists exactly one model.")
     parser.add_argument(
@@ -95,6 +121,7 @@ def main():
                 parser.error("select a served model with --model")
             options.model = models[0]["id"]
         evaluate(options, "endpoint")
+        evaluate_abstention(options)
 
 
 if __name__ == "__main__":

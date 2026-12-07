@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import random
 from dataclasses import asdict
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from halo.data.chat_render import resolve_final_turn_closers
 from halo.data.preprocessed.metadata import PreprocessedDatasetMetadata, PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids
 from skillgym.desk import TRAIN_FAMILIES
-from skillgym.export import combine_decision_labels, harmony_decision, harmony_decisions
+from skillgym.export import combine_decision_labels, dated_harmony_template, harmony_decision, harmony_decisions
 
 MARKER = "<|start|>assistant"
 
@@ -50,10 +51,16 @@ def bake(store, dest, all_turns=False, sources=("teacher",)):
     model = (store / "base_path").read_text()
     tokenizer = AutoTokenizer.from_pretrained(model)
     template = Path("jinja-templates/gpt-oss/gpt-oss-harmony.jinja").read_text()
+    if "teacher-abstention" in sources:
+        reference = json.loads((store / "diagnosis/desk/parity.json").read_text())
+        template = dated_harmony_template(template, reference)
     tokenizer.chat_template = template
     eos = resolve_eos_token_ids(tokenizer, generation_config=GenerationConfig.from_pretrained(model))
     splits = {"train": [], "validation": []}
     parity = []
+    review = []
+    sample_rng = random.Random(7300)
+    seen = 0
     for source in sources:
         teacher = store / source
         manifest = json.loads((teacher / "manifest.json").read_text())
@@ -85,9 +92,24 @@ def bake(store, dest, all_turns=False, sources=("teacher",)):
                                 "rendered": prefix,
                             }
                         )
+                elif source == "teacher-abstention":
+                    if row["family"] != "no-skill":
+                        raise ValueError(row["item_id"])
+                    group = row["item_id"]
                 else:
                     group = row["pair_id"] or row["item_id"]
                 split = "validation" if int(hashlib.sha256(group.encode()).hexdigest(), 16) % 20 == 0 else "train"
+                if "teacher-abstention" in sources:
+                    seen += 1
+                    index = seen - 1 if seen <= 100 else sample_rng.randrange(seen)
+                    if index < 100:
+                        history, target = harmony_decision(row["prompt"], row["item_id"])
+                        _, ids = decision_ids(tokenizer, history, target, row["tools"], row["item_id"], eos)
+                        sample = f"{row['item_id']} ({split}, {source})\n{tokenizer.decode(ids)}"
+                        if seen <= 100:
+                            review.append(sample)
+                        else:
+                            review[index] = sample
                 splits[split].extend(episode_rows(tokenizer, row, eos, all_turns))
     lengths = sorted(len(r["input_ids"]) for rows in splits.values() for r in rows)
     length = lengths[-1]
@@ -120,5 +142,7 @@ def bake(store, dest, all_turns=False, sources=("teacher",)):
     )
     DatasetDict({k: Dataset.from_list(v) for k, v in splits.items()}).save_to_disk(str(dest))
     (dest / "metadata.json").write_text(json.dumps(asdict(metadata)))
+    if review:
+        (dest / "sample-100.txt").write_text("\n\n".join(review))
     if parity:
         (dest / "parity.json").write_text(json.dumps(parity))

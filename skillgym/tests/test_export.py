@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from skillgym.export import combine_decision_labels, export, harmony_decision, harmony_messages
+from skillgym.export import combine_decision_labels, dated_harmony_template, export, harmony_decision, harmony_messages
 from skillgym.policies import play
 from skillgym.specs import generate
 
@@ -177,3 +177,11 @@ def test_label_each_continuation_once_across_a_shortened_history():
         {"input_ids": [1, 2, 3, 4, 5], "labels": [-100, 2, -100, 4, 5]},
         {"input_ids": [1, 2, 3, 5, 6, 7], "labels": [-100, -100, -100, -100, -100, 7]},
     ]
+
+
+def test_replay_system_date_across_midnight():
+    template = 'Current date: {{ strftime_now("%Y-%m-%d") }}'
+    probe = {"rendered": "Current date: 2026-12-06\n\nReasoning: medium"}
+    assert dated_harmony_template(template, [probe]) == 'Current date: {{ "2026-12-06" }}'
+    with pytest.raises(ValueError):
+        dated_harmony_template(template, [probe, {"rendered": "Current date: 2026-12-07"}])

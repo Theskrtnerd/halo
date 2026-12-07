@@ -22,7 +22,7 @@ image = (
     .run_commands("ln -sf $(command -v python3) /usr/local/bin/python && python -c 'import typing_extensions, vllm'")
 )
 image = image.run_commands(f"python -m pip install --no-cache-dir modal=={modal.__version__}").env(
-    {"VLLM_SERVER_DEV_MODE": "0", "SKILLGYM_MODAL_VOLUME": VOLUME_NAME}
+    {"PYTHONPATH": "/checkout", "VLLM_SERVER_DEV_MODE": "0", "SKILLGYM_MODAL_VOLUME": VOLUME_NAME}
 )
 if modal.is_local():
     root = Path(__file__).resolve().parents[3]
@@ -96,6 +96,14 @@ def evaluate(
     if control == "neutral":
         model = neutral_base(model)
     template = "/checkout/jinja-templates/gpt-oss/gpt-oss-harmony.jinja"
+    references = store / "diagnosis/desk/parity.json"
+    probes = json.loads(references.read_text()) if desk_run and references.exists() else []
+    if probes:
+        from skillgym.export import dated_harmony_template  # noqa: PLC0415 (mounted checkout)
+
+        frozen = Path("/tmp/frozen-harmony.jinja")
+        frozen.write_text(dated_harmony_template(Path(template).read_text(), probes))
+        template = str(frozen)
     args = [
         "vllm",
         "serve",
@@ -140,18 +148,16 @@ def evaluate(
         if tuned or blanked or grpo:
             cases.append(("blanked", 112, []))
         if desk_run:
-            references = store / "diagnosis/desk/parity.json"
-            if references.exists():
-                for row in json.loads(references.read_text()):
-                    request = Request(
-                        "http://127.0.0.1:8000/tokenize",
-                        data=json.dumps({"model": name, "messages": row["messages"], "tools": row["tools"]}).encode(),
-                        headers={"Content-Type": "application/json"},
-                    )
-                    with urlopen(request, timeout=30) as reply:
-                        if json.load(reply)["tokens"] != row["ids"]:
-                            raise ValueError(f"Serving token mismatch for {row['item']}")
-                    print("Matched serving prefix", row["item"], len(row["ids"]), flush=True)  # noqa: T201
+            for row in probes:
+                request = Request(
+                    "http://127.0.0.1:8000/tokenize",
+                    data=json.dumps({"model": name, "messages": row["messages"], "tools": row["tools"]}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                with urlopen(request, timeout=30) as reply:
+                    if json.load(reply)["tokens"] != row["ids"]:
+                        raise ValueError(f"Serving token mismatch for {row['item']}")
+                print("Matched serving prefix", row["item"], len(row["ids"]), flush=True)  # noqa: T201
             if not desk_run.isidentifier():
                 raise ValueError("desk_run must be an identifier")
             cases = [

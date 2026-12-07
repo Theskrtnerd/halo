@@ -76,6 +76,6 @@ def test_keyless_command_counts_endpoint_failures_as_model_outcomes(monkeypatch,
         finally:
             server.shutdown()
             worker.join()
-    assert requests == [("local-checkpoint", None, 9)] * (4 * len(desk.FAMILIES))
+    assert requests == [("local-checkpoint", None, 9)] * (4 * len(desk.FAMILIES) + 2)
     output = capsys.readouterr().out
     assert "held_out strict macro 0.00%" in output and "dev seed 7200" in output
