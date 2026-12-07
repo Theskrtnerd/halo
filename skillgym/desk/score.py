@@ -86,6 +86,8 @@ def main():
         help="Starting dev seed. Without a value, draw and print a random seed.",
     )
     parser.add_argument("--pairs", type=int, help="Consecutive paired seeds per family and condition")
+    parser.add_argument("--reasoning-effort", choices=("low", "medium", "high"))
+    parser.add_argument("--capture-token-ids", action="store_true")
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--self-test", action="store_true")
     parser.set_defaults(

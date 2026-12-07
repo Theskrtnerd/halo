@@ -10,7 +10,7 @@ from pathlib import Path
 from datasets import Dataset, DatasetDict
 from transformers import AutoTokenizer, GenerationConfig
 
-from examples.sft.skillgym.family_folds import exposes_held_out_procedure
+from examples.sft.skillgym.family_folds import DISTILLED_RECIPES, exposes_held_out_procedure
 from halo.data.chat_render import resolve_final_turn_closers
 from halo.data.preprocessed.metadata import PreprocessedDatasetMetadata, PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids
@@ -52,7 +52,8 @@ def bake(store, dest, all_turns=False, sources=("teacher",), excluded_families=(
     model = (store / "base_path").read_text()
     tokenizer = AutoTokenizer.from_pretrained(model)
     template = Path("jinja-templates/gpt-oss/gpt-oss-harmony.jinja").read_text()
-    if "teacher-abstention" in sources:
+    frozen_date = "teacher-abstention" in sources or any(name in DISTILLED_RECIPES for name in sources)
+    if frozen_date:
         reference = json.loads((store / "diagnosis/desk/parity.json").read_text())
         template = dated_harmony_template(template, reference)
     tokenizer.chat_template = template
@@ -77,7 +78,9 @@ def bake(store, dest, all_turns=False, sources=("teacher",), excluded_families=(
                     raise ValueError(row["item_id"])
                 if exposes_held_out_procedure(row, excluded_families):
                     continue
-                if source in ("teacher-desk", "teacher-family11"):
+                if source in DISTILLED_RECIPES:
+                    group = row["group"]
+                elif source in ("teacher-desk", "teacher-family11"):
                     allowed = TRAIN_FAMILIES if source == "teacher-desk" else set(FAMILIES) - set(TRAIN_FAMILIES)
                     if row["suite"] != "desk" or row["family"] not in allowed:
                         raise ValueError(row["item_id"])
@@ -103,7 +106,7 @@ def bake(store, dest, all_turns=False, sources=("teacher",), excluded_families=(
                 else:
                     group = row["pair_id"] or row["item_id"]
                 split = "validation" if int(hashlib.sha256(group.encode()).hexdigest(), 16) % 20 == 0 else "train"
-                if "teacher-abstention" in sources:
+                if frozen_date:
                     seen += 1
                     index = seen - 1 if seen <= 100 else sample_rng.randrange(seen)
                     if index < 100:

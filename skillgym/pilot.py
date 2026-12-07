@@ -38,6 +38,10 @@ def completion(options, key, messages, tools, seed):
     }
     if getattr(options, "temperature", None) is not None:
         payload["temperature"] = options.temperature
+    if getattr(options, "reasoning_effort", None):
+        payload["chat_template_kwargs"] = {"reasoning_effort": options.reasoning_effort}
+    if getattr(options, "capture_token_ids", False):
+        payload["return_token_ids"] = True
     req = Request(
         options.base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
@@ -73,6 +77,7 @@ def run_episode(item: PilotItem, options, key):
     env = item.episode(options.condition)
     messages = env.messages(options.prompt_arm)
     usage = Counter()
+    generated_ids = []
     start = time.monotonic()
     final = ""
     termination = "max_turns"
@@ -82,6 +87,11 @@ def run_episode(item: PilotItem, options, key):
         try:
             reply = completion(options, key, messages, env.tools(), item.seed)
             choice = reply["choices"][0]
+            if getattr(options, "capture_token_ids", False):
+                ids = choice.get("token_ids")
+                if not isinstance(ids, list) or len(ids) != reply["usage"]["completion_tokens"]:
+                    raise ValueError("Missing or incomplete generated token IDs")
+                generated_ids.append(ids)
             message = choice["message"]
             usage.update({k: v for k, v in (reply.get("usage") or {}).items() if isinstance(v, int)})
             messages.append(
@@ -150,6 +160,7 @@ def run_episode(item: PilotItem, options, key):
         "event_log": env.events,
         "verdict": verdict,
         "token_usage": dict(usage),
+        **({"generated_token_ids": generated_ids} if generated_ids else {}),
         "latency_seconds": time.monotonic() - start,
         "termination": termination,
         "nudges": nudges,

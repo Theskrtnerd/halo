@@ -9,7 +9,7 @@ from pathlib import Path
 
 import modal
 
-from examples.sft.skillgym.family_folds import FAMILY_RECIPES, FOLDS
+from examples.sft.skillgym.family_folds import DISTILLED_RECIPES, FAMILY_RECIPES, FOLDS
 
 ROOT = Path(__file__).resolve().parents[3] if modal.is_local() else Path("/checkout")
 STORE = Path("/mnt/skillgym")
@@ -135,7 +135,7 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
             / (recipe if recipe in ("mixed", "full", "desk", "desk_v42", "desk_abstention") else "turns")
         )
         if family_recipe:
-            dataset = STORE / "diagnosis" / f"family11_{family_recipe[0]}"
+            dataset = STORE / "diagnosis" / (recipe if recipe in DISTILLED_RECIPES else f"family11_{family_recipe[0]}")
         config.update(
             dataset=str(dataset),
             reset_sinks=False,
@@ -229,9 +229,12 @@ def prepare_turns(stage: str):
         exclusions = ()
         if stage in FAMILY_RECIPES:
             fold = FAMILY_RECIPES[stage][0]
-            stage = f"family11_{fold}"
             exclusions = FOLDS[fold]
-            sources = ("teacher-desk", "teacher-family11", "teacher", "teacher-abstention")
+            if stage in DISTILLED_RECIPES:
+                sources = (stage,)
+            else:
+                stage = f"family11_{fold}"
+                sources = ("teacher-desk", "teacher-family11", "teacher", "teacher-abstention")
         bake(
             STORE,
             STORE / "diagnosis" / stage,
@@ -251,7 +254,7 @@ def main(stage: str, teacher_dir: str = "", recipe: str = "", seed: int = 7300):
         manifest = json.loads((source / "manifest.json").read_text())
         folder = {"desk": "/teacher-desk/", "desk_abstention": "/teacher-abstention/"}.get(stage, "/teacher/")
         if stage in FAMILY_RECIPES:
-            folder = "/teacher-family11/"
+            folder = f"/{stage}/" if stage in DISTILLED_RECIPES else "/teacher-family11/"
         with volume.batch_upload(force=True) as upload:
             for filename, checksum in manifest["shards"].items():
                 if Path(filename).name != filename or not filename.startswith("train-"):

@@ -33,6 +33,21 @@ def dated_harmony_template(template, probes):
     return template.replace(expression, json.dumps(dates.pop()))
 
 
+def analysis_tokens(ids, opening, closers):
+    """Extract the generated payload of each Harmony analysis message."""
+    payload = []
+    start = 0
+    while start < len(ids):
+        if ids[start : start + len(opening)] == opening:
+            start += len(opening)
+            end = next((i for i in range(start, len(ids)) if ids[i] in closers), len(ids))
+            payload.extend(ids[start:end])
+            start = end
+        else:
+            start += 1
+    return payload
+
+
 def harmony_messages(messages):
     """Serialize parallel calls in execution order for the single-recipient Harmony template."""
     turns = iter(messages)

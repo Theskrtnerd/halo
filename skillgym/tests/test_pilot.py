@@ -71,6 +71,35 @@ def test_native_round_trip(monkeypatch, key):
     assert row["termination"] == "stop" and len(calls) == 3
 
 
+def test_capture_generated_tokens(monkeypatch):
+    item = generate(34, family="no_match")
+
+    def respond(req, timeout):
+        payload = json.loads(req.data)
+        assert payload["chat_template_kwargs"] == {"reasoning_effort": "high"}
+        assert payload["return_token_ids"]
+        choice = {"message": {"role": "assistant", "content": "STATUS: done"}, "token_ids": [21, 34]}
+        return BytesIO(json.dumps({"choices": [choice], "usage": {"completion_tokens": 2}}).encode())
+
+    monkeypatch.setattr(pilot, "urlopen", respond)
+    opts = SimpleNamespace(
+        model="fixture",
+        max_tokens=32,
+        max_turns=1,
+        timeout=2,
+        base_url="https://invalid",
+        condition="shelf",
+        prompt_arm="plain",
+        empty_turn_nudges=0,
+        max_tool_calls=60,
+        reasoning_effort="high",
+        capture_token_ids=True,
+    )
+    row = pilot.run_episode(item, opts, "")
+    assert row["generated_token_ids"] == [[21, 34]]
+    assert row["termination"] == "stop"
+
+
 def test_test_gate_before_credentials(monkeypatch, capsys):
     monkeypatch.setattr(
         sys,
