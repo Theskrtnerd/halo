@@ -102,7 +102,7 @@ def replay(row):
     if row.get("suite") == "desk" and row["family"] == "no-skill":
         item = AbstentionItem(row["seed"], "train")
     elif row.get("suite") == "desk":
-        item = desk.generate(row["seed"], "train", row["family"], row["flipped"])
+        item = desk.generate(row["seed"], "train", row["family"], row["flipped"], allow_family_training=True)
     elif not match or not row["item_id"].startswith("v4-"):
         raise ReplayError("item_mismatch")
     else:

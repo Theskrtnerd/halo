@@ -10,10 +10,11 @@ from pathlib import Path
 from datasets import Dataset, DatasetDict
 from transformers import AutoTokenizer, GenerationConfig
 
+from examples.sft.skillgym.family_folds import exposes_held_out_procedure
 from halo.data.chat_render import resolve_final_turn_closers
 from halo.data.preprocessed.metadata import PreprocessedDatasetMetadata, PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids
-from skillgym.desk import TRAIN_FAMILIES
+from skillgym.desk import FAMILIES, TRAIN_FAMILIES
 from skillgym.export import combine_decision_labels, dated_harmony_template, harmony_decision, harmony_decisions
 
 MARKER = "<|start|>assistant"
@@ -45,7 +46,7 @@ def episode_rows(tokenizer, row, eos, all_turns):
     yield from combine_decision_labels(decisions)
 
 
-def bake(store, dest, all_turns=False, sources=("teacher",)):
+def bake(store, dest, all_turns=False, sources=("teacher",), excluded_families=()):
     if dest.exists():
         raise FileExistsError(dest)
     model = (store / "base_path").read_text()
@@ -74,8 +75,11 @@ def bake(store, dest, all_turns=False, sources=("teacher",)):
                 row = json.loads(line)
                 if row["split"] != "train" or row["workflow"] == "handoff":
                     raise ValueError(row["item_id"])
-                if source == "teacher-desk":
-                    if row["suite"] != "desk" or row["family"] not in TRAIN_FAMILIES:
+                if exposes_held_out_procedure(row, excluded_families):
+                    continue
+                if source in ("teacher-desk", "teacher-family11"):
+                    allowed = TRAIN_FAMILIES if source == "teacher-desk" else set(FAMILIES) - set(TRAIN_FAMILIES)
+                    if row["suite"] != "desk" or row["family"] not in allowed:
                         raise ValueError(row["item_id"])
                     group = f"desk/{row['family']}/{row['seed']}"
                     if len(parity) < 2:

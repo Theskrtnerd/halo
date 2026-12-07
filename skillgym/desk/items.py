@@ -96,12 +96,14 @@ class Item:
         return Episode(self, condition, build_fixture(self))
 
 
-def generate(seed, split="train", family="repeat-reports", flipped=False, *, allow_test=False):
+def generate(
+    seed, split="train", family="repeat-reports", flipped=False, *, allow_test=False, allow_family_training=False
+):
     if split == "test" and not allow_test:
         raise ValueError("test requires explicit opt-in")
     if split not in REQUESTS or family not in FAMILIES:
         raise ValueError("unknown desk split or family")
-    if split == "train" and family in HELD_OUT:
+    if split == "train" and family in HELD_OUT and not allow_family_training:
         raise ValueError("held-out procedure")
     return Item(seed, split, family, flipped)
 

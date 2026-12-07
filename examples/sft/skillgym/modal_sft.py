@@ -9,6 +9,8 @@ from pathlib import Path
 
 import modal
 
+from examples.sft.skillgym.family_folds import FAMILY_RECIPES, FOLDS
+
 ROOT = Path(__file__).resolve().parents[3] if modal.is_local() else Path("/checkout")
 STORE = Path("/mnt/skillgym")
 MODEL = "unsloth/gpt-oss-20b-BF16"
@@ -125,12 +127,15 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
         output_dir=str(output),
         seed=7300,
     )
+    family_recipe = FAMILY_RECIPES.get(recipe)
     if recipe:
         dataset = (
             STORE
             / "diagnosis"
             / (recipe if recipe in ("mixed", "full", "desk", "desk_v42", "desk_abstention") else "turns")
         )
+        if family_recipe:
+            dataset = STORE / "diagnosis" / f"family11_{family_recipe[0]}"
         config.update(
             dataset=str(dataset),
             reset_sinks=False,
@@ -138,7 +143,7 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
             seed=seed,
             max_length=json.loads((dataset / "metadata.json").read_text())["max_length"],
         )
-        if recipe in ("wide", "desk", "desk_v42", "desk_abstention"):
+        if family_recipe or recipe in ("wide", "desk", "desk_v42", "desk_abstention"):
             config.update(
                 lora_r=32,
                 lora_alpha=64,
@@ -148,6 +153,17 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
             config.update(num_train_epochs=int(recipe[-1]), learning_rate=2e-5)
         elif recipe not in ("fixed", "mixed", "full"):
             raise ValueError(recipe)
+    if family_recipe or recipe == "desk_abstention":
+        from skillgym.export import dated_harmony_template  # noqa: PLC0415 (mounted checkout)
+
+        probes = json.loads((STORE / "diagnosis/desk/parity.json").read_text())
+        frozen = Path("/tmp/skillgym-training-harmony.jinja")
+        frozen.write_text(dated_harmony_template(Path(config["chat_template"]).read_text(), probes))
+        config["chat_template"] = str(frozen)
+    if family_recipe:
+        config.update(num_train_epochs=family_recipe[1], learning_rate=family_recipe[2])
+    if recipe == "family11_a_default":
+        config["save_total_limit"] = 2
     if not recipe:
         (STORE / "base_path").write_text(config["model_name_or_path"])
     path = Path("/tmp/skillgym.yaml")
@@ -155,7 +171,11 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
     subprocess.run(
         ["torchrun", "--standalone", "--nproc_per_node=1", "scripts/training/sft.py", str(path)],
         check=True,
-        timeout=5250 if recipe in ("desk", "desk_v42", "desk_abstention") else 3150 if recipe == "full" else 1500,
+        timeout=5250
+        if family_recipe or recipe in ("desk", "desk_v42", "desk_abstention")
+        else 3150
+        if recipe == "full"
+        else 1500,
     )
     volume.commit()
 
@@ -164,7 +184,17 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
 def merge(recipe: str = "", seed: int = 7300):
     os.chdir("/checkout")
     root = STORE / "diagnosis" / f"{recipe}-{seed}" if recipe else STORE
-    (adapter,) = (root / ("adapter" if recipe else "sft")).rglob("adapter_model.safetensors")
+    source = root
+    if recipe == "family11_a_early":
+        source = STORE / "diagnosis" / f"family11_a_default-{seed}"
+    adapters = list((source / ("adapter" if recipe else "sft")).rglob("adapter_model.safetensors"))
+    if recipe in ("family11_a_early", "family11_a_default"):
+        if len(adapters) != 2:
+            raise ValueError("Expected one checkpoint per epoch")
+        adapters.sort(key=lambda p: int(p.parent.name.split("-")[-1]))
+        adapter = adapters[0 if recipe.endswith("_early") else -1]
+    else:
+        (adapter,) = adapters
     subprocess.run(
         [
             "python",
@@ -196,18 +226,32 @@ def prepare_turns(stage: str):
             "desk_abstention": ("teacher-desk", "teacher", "teacher-abstention"),
             "desk_v42": ("teacher-desk", "teacher"),
         }.get(stage, ("teacher",))
-        bake(STORE, STORE / "diagnosis" / stage, all_turns=stage == "full", sources=sources)
+        exclusions = ()
+        if stage in FAMILY_RECIPES:
+            fold = FAMILY_RECIPES[stage][0]
+            stage = f"family11_{fold}"
+            exclusions = FOLDS[fold]
+            sources = ("teacher-desk", "teacher-family11", "teacher", "teacher-abstention")
+        bake(
+            STORE,
+            STORE / "diagnosis" / stage,
+            all_turns=stage == "full",
+            sources=sources,
+            excluded_families=exclusions,
+        )
     volume.commit()
 
 
 @app.local_entrypoint()
 def main(stage: str, teacher_dir: str = "", recipe: str = "", seed: int = 7300):
     if teacher_dir:
-        if stage not in ("prepare", "desk", "desk_abstention"):
+        if stage not in FAMILY_RECIPES and stage not in ("prepare", "desk", "desk_abstention"):
             raise ValueError("--teacher-dir belongs to the prepare stage")
         source = Path(teacher_dir).expanduser()
         manifest = json.loads((source / "manifest.json").read_text())
         folder = {"desk": "/teacher-desk/", "desk_abstention": "/teacher-abstention/"}.get(stage, "/teacher/")
+        if stage in FAMILY_RECIPES:
+            folder = "/teacher-family11/"
         with volume.batch_upload(force=True) as upload:
             for filename, checksum in manifest["shards"].items():
                 if Path(filename).name != filename or not filename.startswith("train-"):
@@ -218,7 +262,7 @@ def main(stage: str, teacher_dir: str = "", recipe: str = "", seed: int = 7300):
             upload.put_file(source / "manifest.json", folder + "manifest.json")
     if stage == "prepare":
         prepare.remote()
-    elif stage in ("turns", "mixed", "full", "desk", "desk_v42", "desk_abstention"):
+    elif stage in FAMILY_RECIPES or stage in ("turns", "mixed", "full", "desk", "desk_v42", "desk_abstention"):
         prepare_turns.remote(stage)
     elif stage == "merge":
         merge.remote(recipe, seed)
