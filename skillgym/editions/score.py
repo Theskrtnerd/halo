@@ -43,7 +43,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--fresh-seed", type=int, nargs="?", const=None, default=481900)
-    parser.add_argument("--pairs", type=int, default=12)
+    parser.add_argument("--pairs", type=int, help="Seed pairs per procedure (64 for controls, 12 for model scoring)")
     parser.add_argument("--base-url", default="http://localhost:8000/v1")
     parser.add_argument("--model")
     parser.add_argument("--out", type=Path)
@@ -59,6 +59,8 @@ def main():
         empty_turn_nudges=2,
     )
     args = parser.parse_args()
+    if args.pairs is None:
+        args.pairs = 64 if args.self_test else 12
     seed = args.fresh_seed if args.fresh_seed is not None else secrets.randbelow(2**30)
     if args.pairs < 1 or args.workers < 1:
         parser.error("pairs and workers must be positive")
