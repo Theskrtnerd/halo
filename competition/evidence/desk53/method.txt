@@ -1,0 +1,21 @@
+Desk 5.3.0 evaluation
+
+Run python3 -m skillgym.desk.score against a ready keyless endpoint. The default starts at dev seed 2177400 with 12 consecutive seeds per family, two policy twins, both shelf conditions and 24 additional abstention requests. Each default run scores 552 episodes. --full restores the historical 24-pair battery. --fresh-seed 48397212 selects the independent paired block. See ../serving.txt for the frozen chat template, parser and serving command.
+
+The baseline is the pinned unsloth BF16 conversion of openai/gpt-oss-20b. The selected model is the merged family11_all_default-7300 checkpoint. Score each on one H100 in one Modal app. For each checkpoint check both training token-prefix probes at server startup, run the three default repetitions sequentially against that server and then run the fresh block. Wall time covers the scoring subprocess, including request construction, inference, grading and trace output. Model loading occurs before timing. All repetitions for one set of weights share its warm server and prefix cache. The 24 compressed JSONL files contain the original scorer rows. Replaying the tool calls locally against the submitted generator reproduced every initial opening, tool result and final verdict. The original abstention rows inherited the toolbox version label. The submitted generator sets the abstention row metadata to 5.3.0.
+
+To repeat the overlap audit from the checkout:
+uvx --with rapidfuzz python -m skillgym.desk.overlap /path/to/conversations.jsonl
+
+The input is the complete training export including optimizer and validation rows. The audit replays the original train desk worlds and abstention worlds, checks their openings against the export and compares their starting record stores and files with the full eval world. The older toolbox conversations take part in all text and ID comparisons. Fixture equality uses only the replayable sources. The ordered digest of all 3,859 regenerated training items, including metadata, opening, records, files, shelf and policy variant, agrees with the e15c4a6e generator. For each eval request, the audit computes its maximum lowercase word-set Jaccard and maximum lowercase normalized character indel similarity across the entire training export. The latter is twice the longest common subsequence length divided by the sum of string lengths. Each measure has its own nearest neighbor. The stored quantiles count episodes. Twins and blanked copies intentionally share requests.
+
+The 11 desk families retain the guide procedures, prose layouts, shelf card names and descriptions, tool schemas, disposition labels and check-back intervals. In each audited block, all 528 active guides matched the text of a training guide for that family. No active reference matched a training reference. The historical headline block had the same guide and reference counts before the request redesign. Active references use reserved policy variants. Inactive shelf references use the default policy and can be identical across splits. The file paths, record schemas, default status values, calendar format, some issue titles and symptoms are also shared. Dev and test each draw multiple independently authored requests per family, including a separate bank for read-only owner lookups. Requests are chosen independently of twin orientation and the evidence band. Both twins present the same opening even when their policies require different actions. The abstention control reserves intents or tracker fields and changes the fixture vocabulary. The overlap evidence covers exact full openings and fixtures plus lexical similarity of user requests. It does not measure semantic novelty of procedures.
+
+Verify the recorded traces, verdicts and paired intervals from the checkout:
+PYTHONPATH=. python3 competition/evidence/desk53/verify.py
+
+To repeat the control measurements:
+python3 -m skillgym.desk.score --self-test
+uvx --with tiktoken python -m skillgym.desk.audit --tokens --check
+
+The seed sweep in skillgym/tests/test_desk.py checks both scripted solvers over 1,000 seeds per family and both twins. The blind controls can use the evaluation destination vocabulary and can guess routing and intervals. The token audit encodes full oracle conversations with o200k_base.

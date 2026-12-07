@@ -1,0 +1,33 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/bachtran-au/.t3/worktrees/halo-competition/t3-c443d415
+configfile: pyproject.toml
+collected 765 items / 11 deselected / 754 selected
+
+skillgym/tests/test_abstention.py ...                                    [  0%]
+skillgym/tests/test_blind_policies.py .................................. [  4%]
+........................................................................ [ 14%]
+.................                                                        [ 16%]
+skillgym/tests/test_desk.py ............................................ [ 22%]
+........................................................................ [ 32%]
+.............                                                            [ 33%]
+skillgym/tests/test_desk_compatibility.py ....                           [ 34%]
+skillgym/tests/test_desk_eval.py ..                                      [ 34%]
+skillgym/tests/test_episodes.py ........................................ [ 39%]
+................                                                         [ 42%]
+skillgym/tests/test_export.py ...........                                [ 43%]
+skillgym/tests/test_halo_core.py ...............................         [ 47%]
+skillgym/tests/test_halo_recipe.py ..                                    [ 47%]
+skillgym/tests/test_mcptriggers.py .....                                 [ 48%]
+skillgym/tests/test_modal_policy.py ........                             [ 49%]
+skillgym/tests/test_pilot.py ...........                                 [ 51%]
+skillgym/tests/test_realskills.py ...................................... [ 56%]
+........................................................................ [ 65%]
+........................................................................ [ 75%]
+........................................................................ [ 84%]
+.............................................................            [ 92%]
+skillgym/tests/test_sopbench.py .........                                [ 94%]
+skillgym/tests/test_workflows.py ....................................... [ 99%]
+......                                                                   [100%]
+
+===================== 754 passed, 11 deselected in 46.05s ======================

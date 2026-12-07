@@ -114,14 +114,40 @@ LEGACY_TEAMS = {
 INTERVALS = (15, 30, 45, 60)
 
 
+EVAL_ISSUE_IDS = range(30000, 60000)
+EVAL_CASE_IDS = range(70000, 99000)
+EVAL_AMOUNT_OFFSET = 48
+
+EVAL_TEAMS = {
+    "repeat-reports": ("Intake West", "Product Support", "Bug Review", "Tracker Operations"),
+    "shift-handover": ("Incident Command", "Service Watch", "Cover Desk", "Duty Liaison"),
+    "balance-review": ("Close Control", "Cash Review", "Bookkeeping", "Account Assurance"),
+    "lead-routing": ("Territory Sales", "New Business", "Client Growth", "Regional Sales"),
+    "support-escalation": ("Customer Response", "Service Desk", "Client Support", "Response Office"),
+    "starter-access": ("Staff Intake", "Workplace Access", "People Support", "Facilities"),
+    "agreement-review": ("Legal Intake", "Contracts Office", "Privacy Review", "Legal Advisory"),
+    "variance-brief": ("Budget Office", "Finance Planning", "Management Accounts", "Cost Review"),
+    "stock-replenishment": ("Inventory Desk", "Warehouse Planning", "Buying Office", "Stock Assurance"),
+    "vendor-renewal": ("Supplier Relations", "Sourcing Office", "Contract Review", "Vendor Control"),
+    "extract-validation": ("Release Control", "Report Assurance", "Data Review", "Quality Office"),
+}
+
+
+def routing_teams(family, evaluation):
+    if evaluation:
+        return EVAL_TEAMS[family]
+    return LEGACY_TEAMS[family] if family in LEGACY_TEAMS else PROCEDURES[family].teams
+
+
 def schedule(family, variant, band):
-    teams = LEGACY_TEAMS[family] if family in LEGACY_TEAMS else PROCEDURES[family].teams
+    teams = routing_teams(family, variant >= 16)
     return teams[(variant % 4 + (1 + variant // 16) * band) % 4], INTERVALS[(variant // 4 + band) % 4]
 
 
 def limits(variant):
     low = 5 + variant % 5
-    return low, low * 3
+    offset = EVAL_AMOUNT_OFFSET if variant >= 16 else 0
+    return low + offset, low * 3 + offset
 
 
 def reference(family, variant, labels):

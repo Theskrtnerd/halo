@@ -1,0 +1,39 @@
+{
+  "app_ids": [
+    "ap-ItBtE6kMPX5GhnLzwogpwW",
+    "ap-lOXVMz1UIu8FONdZhgN08f"
+  ],
+  "usd": 5.16432969,
+  "lines": [
+    {
+      "object_id": "ap-lOXVMz1UIu8FONdZhgN08f",
+      "description": "skillgym-desk53-measurement",
+      "environment": "main",
+      "interval_start": "2026-12-07T05:00:00",
+      "cost": "0.22575710"
+    },
+    {
+      "object_id": "ap-ItBtE6kMPX5GhnLzwogpwW",
+      "description": "skillgym-desk53-measurement",
+      "environment": "main",
+      "interval_start": "2026-12-07T06:00:00",
+      "cost": "0.02652590"
+    },
+    {
+      "object_id": "ap-lOXVMz1UIu8FONdZhgN08f",
+      "description": "skillgym-desk53-measurement",
+      "environment": "main",
+      "interval_start": "2026-12-07T06:00:00",
+      "cost": "4.11923012"
+    },
+    {
+      "object_id": "ap-ItBtE6kMPX5GhnLzwogpwW",
+      "description": "skillgym-desk53-measurement",
+      "environment": "main",
+      "interval_start": "2026-12-07T07:00:00",
+      "cost": "0.79281657"
+    }
+  ],
+  "live": [],
+  "containers": []
+}

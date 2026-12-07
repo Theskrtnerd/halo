@@ -6,7 +6,7 @@ import re
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 
-from skillgym.desk.desks import LEGACY_TEAMS, PROCEDURES, limits, schedule
+from skillgym.desk.desks import PROCEDURES, limits, routing_teams, schedule
 from skillgym.desk.guides import CARDS
 from skillgym.desk.workpapers import WORKPAPERS
 from skillgym.desk.world import MANUAL, World, parse_fields, toolbox
@@ -208,7 +208,7 @@ class Episode(World):
                 answered = {value.upper() for value in named} == {answer}
         if followup:
             team, minutes = followup
-            teams = proc.teams if proc else LEGACY_TEAMS[self.item.family]
+            teams = routing_teams(self.item.family, self.variant >= 16)
             contacts = {name for name in teams if name.casefold() in final.casefold()}
             intervals = {int(num) for num in re.findall(r"(?<![0-9])(\d+)[- ]*(?:min(?:ute)?s?\b|m\b)", final, re.I)}
             answered &= contacts == {team} and intervals == {minutes}

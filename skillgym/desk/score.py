@@ -37,7 +37,7 @@ def evaluate(options, operator):
             write_rows(options.out, condition, results[condition].values())
     table = family_scores(results["shelf"], results["blanked"], desk.FAMILIES)
     total = options.pairs * 2
-    print(f"{operator}  dev seed {options.seed}  {options.model or ''}")  # noqa: T201
+    print(f"{operator}  dev seed {options.seed}  {options.model or ''}".rstrip())  # noqa: T201
     print("Family                Strict    Both twins    Outcome    Blanked applicable")  # noqa: T201
     for family, row in table.items():
         both, pairs = row["both"]
@@ -81,14 +81,16 @@ def main():
         type=int,
         nargs="?",
         const=None,
-        default=5100,
+        default=2177400,
         metavar="SEED",
-        help="Starting dev seed. Without a value, draw and print a random seed.",
+        help="Starting dev seed (default: %(default)s). Without a value, draw and print a random seed.",
     )
-    parser.add_argument("--pairs", type=int, help="Consecutive paired seeds per family and condition")
-    parser.add_argument("--reasoning-effort", choices=("low", "medium", "high"))
+    size = parser.add_mutually_exclusive_group()
+    size.add_argument("--full", action="store_true", help="Score 24 paired seeds per family")
+    size.add_argument("--pairs", type=int, help="Consecutive paired seeds per family and condition (default: 12, self-test: 3)")
+    parser.add_argument("--reasoning-effort", default="medium", choices=("low", "medium", "high"))
     parser.add_argument("--capture-token-ids", action="store_true")
-    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--workers", type=int, default=48, help="Concurrent episodes (default: %(default)s)")
     parser.add_argument("--self-test", action="store_true")
     parser.set_defaults(
         suite="desk",
@@ -105,7 +107,7 @@ def main():
     )
     options = parser.parse_args()
     if options.pairs is None:
-        options.pairs = 3 if options.self_test else 12
+        options.pairs = 24 if options.full else (3 if options.self_test else 12)
     if options.pairs < 1 or options.workers < 1:
         parser.error("pairs and workers must be positive")
     options.seed = secrets.randbelow(2**30) if options.fresh_seed is None else options.fresh_seed

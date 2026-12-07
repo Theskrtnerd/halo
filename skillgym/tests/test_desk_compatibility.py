@@ -6,31 +6,28 @@ from pathlib import Path
 
 from skillgym.desk.card import data_card
 from skillgym.desk.desks import HELD_OUT
-from skillgym.desk.items import build_fixture, generate
+from skillgym.desk.items import FAMILIES, build_fixture, generate
 from skillgym.desk.policies import solve
 from skillgym.halo_rows import build_row
 
 
 def test_original_fixture_digest():
-    families = (
-        "repeat-reports",
-        "shift-handover",
-        "balance-review",
-        "lead-routing",
-        "support-escalation",
-        "starter-access",
-        "agreement-review",
-        "variance-brief",
-    )
-    digest = hashlib.sha256()
-    for split, names in (("train", families[:6]), ("dev", families)):
-        for family in names:
+    hashes = {
+        "train": "1f2a0ee8aec3132d43aae191c5f5437a4994aa12c1bf1e14114af08e6a50b812",
+        "dev": "ce539d12763382e7c0fc91b211b84c3e72d06e416b9340a2ab1d4d54d682a107",
+    }
+    for split, expected in hashes.items():
+        digest = hashlib.sha256()
+        for family in FAMILIES:
             for seed in range(18):
                 for flip in (False, True):
-                    item = generate(seed, split, family, flip)
-                    row = build_row(seed, split, family, flipped=flip, suite="desk")
-                    digest.update(json.dumps([build_fixture(item), item.episode().messages(), row]).encode())
-    assert digest.hexdigest() == "e5997166b5044213babe1409fb201d6792fcf5323f3d9c518d1236372a0156b3"
+                    item = generate(seed, split, family, flip, allow_family_training=True)
+                    row = None
+                    if split == "dev" or family not in HELD_OUT:
+                        row = build_row(seed, split, family, flipped=flip, suite="desk")
+                    payload = [build_fixture(item), item.episode().messages(), item.metadata(), row]
+                    digest.update(json.dumps(payload).encode())
+        assert digest.hexdigest() == expected
 
 
 def test_generated_card_matches_sources():

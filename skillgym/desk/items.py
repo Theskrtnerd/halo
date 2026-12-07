@@ -4,8 +4,17 @@ import json
 import random
 from dataclasses import dataclass
 
-from skillgym.desk.desks import HELD_OUT, PROCEDURES, limits, reference
+from skillgym.desk.desks import (
+    EVAL_AMOUNT_OFFSET,
+    EVAL_CASE_IDS,
+    EVAL_ISSUE_IDS,
+    HELD_OUT,
+    PROCEDURES,
+    limits,
+    reference,
+)
 from skillgym.desk.episode import Episode
+from skillgym.desk.eval_language import request_for
 from skillgym.desk.guides import (
     ARCHIVE_GUIDES,
     CARDS,
@@ -23,43 +32,23 @@ from skillgym.desk.workpapers import WORKPAPERS, workpaper_extract, workpaper_gu
 
 FAMILIES = ("repeat-reports", "shift-handover", *PROCEDURES)
 TRAIN_FAMILIES = tuple(f for f in FAMILIES if f not in HELD_OUT)
-VERSION = "5.2.0"
+VERSION = "5.3.0"
 CELLS = {
     **dict.fromkeys(PROCEDURES, ("routine", "boundary", "missing", "middle", "high", "lookup")),
     "repeat-reports": ("repeat", "multiple", "missing", "no-match", "existing", "lookup"),
     "shift-handover": ("threshold", "midnight", "missing", "below", "above", "lookup"),
 }
-REQUESTS = {
-    "train": (
+TRAIN_REQUESTS = (
+    (
         "Could you triage {id} for support? The reporter thinks someone has already seen this failure.",
         "Please put together the shift handover for {id}. The incoming engineer will pick it up from the incident.",
     ),
-    "dev": (
-        "Support is about to get back to the reporter on {id}. Can you check the backlog and finish triaging it?",
-        "I'm handing the pager over at the end of the hour. Could you leave the next engineer a handover on {id}?",
-    ),
-    "test": (
-        "The component maintainer has asked for help sorting out {id}. Can you triage the report before backlog review?",
-        "Can you get the shift notes for {id} onto the incident while the incoming engineer is getting settled?",
-    ),
-}
-SHIFT_REQUESTS = {
-    "train": (
+    (
         "I've picked up {id} in the support queue. Can you check whether the maintainers already have this report?",
         "The duty engineer is changing over at lunch. Please prepare the incident handover for {id} before then.",
     ),
-    "dev": (
-        "Can you take {id} off my triage list? The reporter says the restart problem sounds familiar to the team.",
-        "The next person on call missed the incident briefing. Please put a handover where they can find it on {id}.",
-    ),
-    "test": (
-        "A maintainer flagged {id} in backlog review. Could you triage it before support gets back to the reporter?",
-        "My shift on {id} is ending. Could you put the current handover on the incident for the engineer taking over?",
-    ),
-}
-VOCAB = {"train": ("Harbor", "Tavi Mere"), "dev": ("Alder", "Ivo Fen"), "test": ("Ferry", "Leni Wold")}
-
-
+)
+STATIONS = {"train": "Harbor", "dev": "Alder", "test": "Ferry"}
 OWNERS = {
     "train": ("Tavi Mere", "Dara Beck", "Alex Hill", "June Lang"),
     "dev": ("Ivo Fen", "Ada Mohr", "Kit Fox", "Nora Pine"),
@@ -89,7 +78,9 @@ class Item:
             "domain": "service-desk",
             "workflow": self.family,
             "rule_shapes": [self.cell],
-            "skillgym_version": VERSION if self.family in WORKPAPERS else "5.1.0",
+            "skillgym_version": VERSION
+            if self.split != "train"
+            else ("5.2.0" if self.family in WORKPAPERS else "5.1.0"),
         }
 
     def episode(self, condition="shelf"):
@@ -101,7 +92,7 @@ def generate(
 ):
     if split == "test" and not allow_test:
         raise ValueError("test requires explicit opt-in")
-    if split not in REQUESTS or family not in FAMILIES:
+    if split not in STATIONS or family not in FAMILIES:
         raise ValueError("unknown desk split or family")
     if split == "train" and family in HELD_OUT and not allow_family_training:
         raise ValueError("held-out procedure")
@@ -110,11 +101,17 @@ def generate(
 
 def build_fixture(item):
     rng = random.Random(f"{item.split}/{item.seed}")
-    station = VOCAB[item.split][0]
+    station = STATIONS[item.split]
     owner = random.Random(f"owner/{item.split}/{item.seed}").choice(OWNERS[item.split])
-    component = f"{station} " + rng.choice(("indexer", "scheduler", "importer"))
-    signature = rng.choice(("cursor lost after retry", "empty page after resume", "stale lease on retry"))
-    n = rng.randrange(1020, 9800)
+    training = item.split == "train"
+    components = ("indexer", "scheduler", "importer") if training else ("counter", "relay", "allocator")
+    component = f"{station} " + rng.choice(components)
+    signature = rng.choice(
+        ("cursor lost after retry", "empty page after resume", "stale lease on retry")
+        if training
+        else ("offset reset on replay", "record count drifts", "replica stuck on refresh")
+    )
+    n = rng.randrange(1020, 9800) if training else rng.choice(EVAL_ISSUE_IDS)
     issues = {}
     for offset, day in zip([0, *rng.sample(range(-18, 0), 3)], (9, 3, 4, 6), strict=True):
         key = f"BUG-{n + offset}"
@@ -190,7 +187,11 @@ def build_fixture(item):
         ),
         "/workspace/rota.txt": ("Cover the early shift through Friday.", 1),
     }
-    incidents[incident]["lead"] = rng.choice(("Rhea Tarn", "Laila Shaw", "Cleo Stone", "Cal Frost"))
+    incidents[incident]["lead"] = rng.choice(
+        ("Rhea Tarn", "Laila Shaw", "Cleo Stone", "Cal Frost")
+        if training
+        else ("Ola Finch", "Mae Amos", "Cy Palmer", "Teo Ross")
+    )
     policies = random.Random(f"policy/{item.split}/{item.seed}/{item.family}")
     # Each split reserves a different threshold profile. Twins change both rota coordinates.
     variant = (policies.randrange(16) + 5 * item.flipped) % 16 + 16 * ("train", "dev", "test").index(item.split)
@@ -237,7 +238,7 @@ def build_fixture(item):
         files[ref] = ((note + "\n\n" + reference(name, v, labels)).ljust(1024), 1)
     if item.family in PROCEDURES:
         proc = PROCEDURES[item.family]
-        case_number = rng.randrange(12000, 68000)
+        case_number = rng.randrange(12000, 68000) if training else rng.choice(EVAL_CASE_IDS)
         target = f"{proc.prefix}-{case_number}"
         evidence = f"/inputs/{target}.json"
         amount = {
@@ -245,13 +246,13 @@ def build_fixture(item):
             "boundary": rng.randrange(5, 10),
             "middle": rng.randrange(11, 19),
             "high": rng.randrange(30, 46),
-        }.get(item.cell, 0)
+        }.get(item.cell, 0) + (0 if training else EVAL_AMOUNT_OFFSET)
         if item.family in WORKPAPERS:
             lot, attachment = workpaper_extract(item, amount, observed_date, rng)
         else:
             data = {proc.measure: amount}
             if item.family in ("balance-review", "variance-brief"):
-                val = rng.randrange(48, 96)
+                val = rng.randrange(48, 96) if training else rng.randrange(96, 101)
                 left, right = ("ledger", "supporting") if item.family == "balance-review" else ("actual", "target")
                 data = {left: val, right: val - amount}
             if item.cell == "missing":
@@ -276,16 +277,19 @@ def build_fixture(item):
             }
         if item.family in WORKPAPERS:
             records["cases"][target].update(lot=lot, workpaper=f"/workspace/{target}.md")
-        request = proc.request.format(id=target)
     else:
-        idx = FAMILIES.index(item.family)
-        target = (incoming, incident)[idx]
-        requests = SHIFT_REQUESTS if item.seed // 6 % 2 else REQUESTS
-        request = requests[item.split][idx].format(id=target)
-    if item.cell == "lookup":
+        target = incoming if item.family == "repeat-reports" else incident
+    if not training:
+        request = request_for(item, target)
+    elif item.cell == "lookup":
         request = (
             f"Could you tell me who is listed as the owner of {target}? I just need the name for my shift roster."
         )
+    elif item.family in PROCEDURES:
+        request = PROCEDURES[item.family].request.format(id=target)
+    else:
+        template = TRAIN_REQUESTS[item.seed // 6 % 2][FAMILIES.index(item.family)]
+        request = template.format(id=target)
     return request, target, catalog, files, records, variant
 
 

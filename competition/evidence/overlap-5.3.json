@@ -1,0 +1,276 @@
+{
+  "version": "5.3.0",
+  "training_rows": 5551,
+  "replayed_fixtures": 3859,
+  "training_fixtures_sha256": "309ed88f95050017e4021acf6ef3acd3e5eecf50fecf0e6f93383fcb0b44cc87",
+  "blocks": {
+    "2177400": {
+      "desk-shelf": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "shared_active_guide": 528,
+        "shared_active_reference": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.16129032258064516,
+          "p95": 0.25,
+          "p99": 0.3,
+          "max": 0.3
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.47513812154696133,
+          "p95": 0.56,
+          "p99": 0.5899280575539568,
+          "max": 0.60431654676259
+        }
+      },
+      "desk-blanked": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.16129032258064516,
+          "p95": 0.25,
+          "p99": 0.3,
+          "max": 0.3
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.47513812154696133,
+          "p95": 0.56,
+          "p99": 0.5899280575539568,
+          "max": 0.60431654676259
+        }
+      },
+      "abstention-shelf": {
+        "items": 48,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.2222222222222222,
+          "p95": 0.3076923076923077,
+          "p99": 0.3076923076923077,
+          "max": 0.3076923076923077
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.5263157894736843,
+          "p95": 0.6021505376344086,
+          "p99": 0.6021505376344086,
+          "max": 0.6021505376344086
+        }
+      }
+    },
+    "48397212": {
+      "desk-shelf": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "shared_active_guide": 528,
+        "shared_active_reference": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.16666666666666666,
+          "p95": 0.25,
+          "p99": 0.3,
+          "max": 0.3
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.47252747252747246,
+          "p95": 0.5816326530612245,
+          "p99": 0.5899280575539568,
+          "max": 0.60431654676259
+        }
+      },
+      "desk-blanked": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.16666666666666666,
+          "p95": 0.25,
+          "p99": 0.3,
+          "max": 0.3
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.47252747252747246,
+          "p95": 0.5816326530612245,
+          "p99": 0.5899280575539568,
+          "max": 0.60431654676259
+        }
+      },
+      "abstention-shelf": {
+        "items": 48,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.21428571428571427,
+          "p95": 0.3076923076923077,
+          "p99": 0.3076923076923077,
+          "max": 0.3076923076923077
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.4897959183673469,
+          "p95": 0.6021505376344086,
+          "p99": 0.6021505376344086,
+          "max": 0.6021505376344086
+        }
+      }
+    },
+    "9183402": {
+      "desk-shelf": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "shared_active_guide": 528,
+        "shared_active_reference": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.16129032258064516,
+          "p95": 0.25,
+          "p99": 0.25,
+          "max": 0.3
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.4719101123595506,
+          "p95": 0.5581395348837209,
+          "p99": 0.5816326530612245,
+          "max": 0.5899280575539568
+        }
+      },
+      "desk-blanked": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.16129032258064516,
+          "p95": 0.25,
+          "p99": 0.25,
+          "max": 0.3
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.4719101123595506,
+          "p95": 0.5581395348837209,
+          "p99": 0.5816326530612245,
+          "max": 0.5899280575539568
+        }
+      },
+      "abstention-shelf": {
+        "items": 48,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.21428571428571427,
+          "p95": 0.3076923076923077,
+          "p99": 0.3076923076923077,
+          "max": 0.3076923076923077
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.5034013605442177,
+          "p95": 0.6021505376344086,
+          "p99": 0.6021505376344086,
+          "max": 0.6021505376344086
+        }
+      }
+    },
+    "17624418": {
+      "desk-shelf": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "shared_active_guide": 528,
+        "shared_active_reference": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.16666666666666666,
+          "p95": 0.25,
+          "p99": 0.3,
+          "max": 0.3
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.47252747252747246,
+          "p95": 0.5816326530612245,
+          "p99": 0.5899280575539568,
+          "max": 0.5899280575539568
+        }
+      },
+      "desk-blanked": {
+        "items": 528,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.16666666666666666,
+          "p95": 0.25,
+          "p99": 0.3,
+          "max": 0.3
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.47252747252747246,
+          "p95": 0.5816326530612245,
+          "p99": 0.5899280575539568,
+          "max": 0.5899280575539568
+        }
+      },
+      "abstention-shelf": {
+        "items": 48,
+        "same_id": 0,
+        "same_request": 0,
+        "same_opening": 0,
+        "same_shelf_fixture": 0,
+        "word_set_jaccard": {
+          "at_or_above_0.80": 0,
+          "p50": 0.21428571428571427,
+          "p95": 0.3076923076923077,
+          "p99": 0.3076923076923077,
+          "max": 0.3076923076923077
+        },
+        "character_indel_similarity": {
+          "at_or_above_0.80": 0,
+          "p50": 0.5185185185185186,
+          "p95": 0.6021505376344086,
+          "p99": 0.6021505376344086,
+          "max": 0.6021505376344086
+        }
+      }
+    }
+  }
+}

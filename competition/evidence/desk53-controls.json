@@ -1,0 +1,222 @@
+{
+  "repeat-reports": {
+    "fitted_defaults": {
+      "repeat": 11,
+      "multiple": 2,
+      "missing": 5,
+      "no-match": 14,
+      "existing": 3
+    },
+    "n": 1668,
+    "default": 106,
+    "fitted": 109,
+    "read_all": 106,
+    "both_twins": 0,
+    "oracle_per_min": 483528.46965596644,
+    "tokens": {
+      "p50": 2744.0,
+      "p95": 2866,
+      "max": 2879
+    }
+  },
+  "shift-handover": {
+    "fitted_defaults": {
+      "threshold": 0,
+      "midnight": 7,
+      "missing": 3,
+      "below": 7,
+      "above": 9
+    },
+    "n": 1668,
+    "default": 108,
+    "fitted": 107,
+    "read_all": 108,
+    "both_twins": 0,
+    "oracle_per_min": 519157.35642022657,
+    "tokens": {
+      "p50": 2298.0,
+      "p95": 2427,
+      "max": 2445
+    }
+  },
+  "balance-review": {
+    "fitted_defaults": {
+      "routine": 3,
+      "boundary": 9,
+      "missing": 10,
+      "middle": 15,
+      "high": 12
+    },
+    "n": 1668,
+    "default": 111,
+    "fitted": 90,
+    "read_all": 111,
+    "both_twins": 0,
+    "oracle_per_min": 570710.5413964085,
+    "tokens": {
+      "p50": 2767.5,
+      "p95": 2817,
+      "max": 2822
+    }
+  },
+  "lead-routing": {
+    "fitted_defaults": {
+      "routine": 13,
+      "boundary": 12,
+      "missing": 14,
+      "middle": 5,
+      "high": 6
+    },
+    "n": 1668,
+    "default": 95,
+    "fitted": 94,
+    "read_all": 95,
+    "both_twins": 0,
+    "oracle_per_min": 600048.8800466034,
+    "tokens": {
+      "p50": 2740.0,
+      "p95": 2790,
+      "max": 2798
+    }
+  },
+  "support-escalation": {
+    "fitted_defaults": {
+      "routine": 8,
+      "boundary": 11,
+      "missing": 4,
+      "middle": 10,
+      "high": 0
+    },
+    "n": 1668,
+    "default": 84,
+    "fitted": 104,
+    "read_all": 84,
+    "both_twins": 0,
+    "oracle_per_min": 602430.430241083,
+    "tokens": {
+      "p50": 1923.0,
+      "p95": 1973,
+      "max": 1980
+    }
+  },
+  "starter-access": {
+    "fitted_defaults": {
+      "routine": 14,
+      "boundary": 4,
+      "missing": 8,
+      "middle": 3,
+      "high": 1
+    },
+    "n": 1668,
+    "default": 114,
+    "fitted": 92,
+    "read_all": 114,
+    "both_twins": 0,
+    "oracle_per_min": 602331.2720116271,
+    "tokens": {
+      "p50": 1910.0,
+      "p95": 1959,
+      "max": 1968
+    }
+  },
+  "agreement-review": {
+    "fitted_defaults": {
+      "routine": 4,
+      "boundary": 8,
+      "missing": 1,
+      "middle": 12,
+      "high": 7
+    },
+    "n": 1668,
+    "default": 90,
+    "fitted": 90,
+    "read_all": 90,
+    "both_twins": 0,
+    "oracle_per_min": 605097.8222189208,
+    "tokens": {
+      "p50": 1912.0,
+      "p95": 1950,
+      "max": 1975
+    }
+  },
+  "variance-brief": {
+    "fitted_defaults": {
+      "routine": 4,
+      "boundary": 6,
+      "missing": 13,
+      "middle": 2,
+      "high": 5
+    },
+    "n": 1668,
+    "default": 89,
+    "fitted": 86,
+    "read_all": 89,
+    "both_twins": 0,
+    "oracle_per_min": 600402.644996838,
+    "tokens": {
+      "p50": 1914.0,
+      "p95": 1950,
+      "max": 1976
+    }
+  },
+  "stock-replenishment": {
+    "fitted_defaults": {
+      "routine": 12,
+      "boundary": 0,
+      "missing": 3,
+      "middle": 2,
+      "high": 2
+    },
+    "n": 1668,
+    "default": 91,
+    "fitted": 93,
+    "read_all": 91,
+    "both_twins": 0,
+    "oracle_per_min": 505494.71063909814,
+    "tokens": {
+      "p50": 3145.0,
+      "p95": 3178,
+      "max": 3204
+    }
+  },
+  "vendor-renewal": {
+    "fitted_defaults": {
+      "routine": 13,
+      "boundary": 15,
+      "missing": 1,
+      "middle": 11,
+      "high": 0
+    },
+    "n": 1668,
+    "default": 95,
+    "fitted": 96,
+    "read_all": 95,
+    "both_twins": 0,
+    "oracle_per_min": 452130.4527840156,
+    "tokens": {
+      "p50": 2301.0,
+      "p95": 2334,
+      "max": 2361
+    }
+  },
+  "extract-validation": {
+    "fitted_defaults": {
+      "routine": 4,
+      "boundary": 3,
+      "missing": 0,
+      "middle": 2,
+      "high": 8
+    },
+    "n": 1668,
+    "default": 85,
+    "fitted": 105,
+    "read_all": 85,
+    "both_twins": 0,
+    "oracle_per_min": 501887.4817253753,
+    "tokens": {
+      "p50": 2277.0,
+      "p95": 2309,
+      "max": 2336
+    }
+  }
+}

@@ -1,0 +1,798 @@
+{
+  "runs": [
+    {
+      "model": "base",
+      "run": 1,
+      "seed": 2177400,
+      "minutes": 10.182390852783332,
+      "strict": 154,
+      "both_twins": 51,
+      "outcome_only": 198,
+      "blanked_applicable": 0,
+      "abstention": 22
+    },
+    {
+      "model": "base",
+      "run": 2,
+      "seed": 2177400,
+      "minutes": 8.898260751116668,
+      "strict": 150,
+      "both_twins": 44,
+      "outcome_only": 195,
+      "blanked_applicable": 0,
+      "abstention": 22
+    },
+    {
+      "model": "base",
+      "run": 3,
+      "seed": 2177400,
+      "minutes": 10.018198635449998,
+      "strict": 143,
+      "both_twins": 42,
+      "outcome_only": 188,
+      "blanked_applicable": 0,
+      "abstention": 22
+    },
+    {
+      "model": "base",
+      "run": 4,
+      "seed": 48397212,
+      "minutes": 10.376565949066666,
+      "strict": 127,
+      "both_twins": 34,
+      "outcome_only": 160,
+      "blanked_applicable": 0,
+      "abstention": 20
+    },
+    {
+      "model": "submission",
+      "run": 1,
+      "seed": 2177400,
+      "minutes": 2.3196963004833377,
+      "strict": 221,
+      "both_twins": 89,
+      "outcome_only": 222,
+      "blanked_applicable": 0,
+      "abstention": 23
+    },
+    {
+      "model": "submission",
+      "run": 2,
+      "seed": 2177400,
+      "minutes": 2.1787630456000064,
+      "strict": 220,
+      "both_twins": 88,
+      "outcome_only": 221,
+      "blanked_applicable": 0,
+      "abstention": 23
+    },
+    {
+      "model": "submission",
+      "run": 3,
+      "seed": 2177400,
+      "minutes": 2.2696059776166675,
+      "strict": 221,
+      "both_twins": 89,
+      "outcome_only": 222,
+      "blanked_applicable": 0,
+      "abstention": 23
+    },
+    {
+      "model": "submission",
+      "run": 4,
+      "seed": 48397212,
+      "minutes": 3.450987295283327,
+      "strict": 219,
+      "both_twins": 88,
+      "outcome_only": 228,
+      "blanked_applicable": 0,
+      "abstention": 24
+    }
+  ],
+  "paired": {
+    "default": {
+      "strict": {
+        "delta_pp": 27.146464646464647,
+        "interval95_pp": [
+          15.025252525252526,
+          42.04545454545455
+        ]
+      },
+      "both_twins": {
+        "delta_pp": 39.09090909090909,
+        "interval95_pp": [
+          23.63636363636364,
+          57.57575757575758
+        ]
+      },
+      "outcome_only": {
+        "delta_pp": 10.606060606060606,
+        "interval95_pp": [
+          2.7777777777777795,
+          17.424242424242422
+        ]
+      },
+      "blanked_applicable": {
+        "delta_pp": 0,
+        "interval95_pp": [
+          0.0,
+          0.0
+        ]
+      },
+      "abstention": {
+        "delta_pp": 4.166666666666667,
+        "interval95_pp": [
+          -8.333333333333332,
+          16.666666666666664
+        ]
+      }
+    },
+    "fresh": {
+      "strict": {
+        "delta_pp": 34.84848484848485,
+        "interval95_pp": [
+          20.075757575757578,
+          50.0
+        ]
+      },
+      "both_twins": {
+        "delta_pp": 49.09090909090909,
+        "interval95_pp": [
+          34.54545454545455,
+          64.56818181818183
+        ]
+      },
+      "outcome_only": {
+        "delta_pp": 25.757575757575758,
+        "interval95_pp": [
+          15.151515151515152,
+          34.84848484848485
+        ]
+      },
+      "blanked_applicable": {
+        "delta_pp": 0,
+        "interval95_pp": [
+          0.0,
+          0.0
+        ]
+      },
+      "abstention": {
+        "delta_pp": 16.666666666666668,
+        "interval95_pp": [
+          4.166666666666666,
+          33.33333333333333
+        ]
+      }
+    }
+  },
+  "family_strict": {
+    "base-0": {
+      "repeat-reports": 4,
+      "shift-handover": 10,
+      "balance-review": 14,
+      "lead-routing": 21,
+      "support-escalation": 11,
+      "starter-access": 13,
+      "agreement-review": 15,
+      "variance-brief": 18,
+      "stock-replenishment": 20,
+      "vendor-renewal": 13,
+      "extract-validation": 15
+    },
+    "base-1": {
+      "repeat-reports": 4,
+      "shift-handover": 12,
+      "balance-review": 13,
+      "lead-routing": 16,
+      "support-escalation": 11,
+      "starter-access": 14,
+      "agreement-review": 16,
+      "variance-brief": 15,
+      "stock-replenishment": 18,
+      "vendor-renewal": 15,
+      "extract-validation": 16
+    },
+    "base-2": {
+      "repeat-reports": 4,
+      "shift-handover": 9,
+      "balance-review": 10,
+      "lead-routing": 19,
+      "support-escalation": 8,
+      "starter-access": 15,
+      "agreement-review": 13,
+      "variance-brief": 19,
+      "stock-replenishment": 21,
+      "vendor-renewal": 11,
+      "extract-validation": 14
+    },
+    "base-3": {
+      "repeat-reports": 4,
+      "shift-handover": 7,
+      "balance-review": 10,
+      "lead-routing": 19,
+      "support-escalation": 6,
+      "starter-access": 9,
+      "agreement-review": 15,
+      "variance-brief": 17,
+      "stock-replenishment": 13,
+      "vendor-renewal": 18,
+      "extract-validation": 9
+    },
+    "submission-0": {
+      "repeat-reports": 24,
+      "shift-handover": 24,
+      "balance-review": 14,
+      "lead-routing": 24,
+      "support-escalation": 24,
+      "starter-access": 24,
+      "agreement-review": 20,
+      "variance-brief": 14,
+      "stock-replenishment": 21,
+      "vendor-renewal": 15,
+      "extract-validation": 17
+    },
+    "submission-1": {
+      "repeat-reports": 24,
+      "shift-handover": 24,
+      "balance-review": 14,
+      "lead-routing": 24,
+      "support-escalation": 24,
+      "starter-access": 24,
+      "agreement-review": 20,
+      "variance-brief": 14,
+      "stock-replenishment": 22,
+      "vendor-renewal": 14,
+      "extract-validation": 16
+    },
+    "submission-2": {
+      "repeat-reports": 24,
+      "shift-handover": 24,
+      "balance-review": 14,
+      "lead-routing": 24,
+      "support-escalation": 24,
+      "starter-access": 24,
+      "agreement-review": 20,
+      "variance-brief": 14,
+      "stock-replenishment": 22,
+      "vendor-renewal": 15,
+      "extract-validation": 16
+    },
+    "submission-3": {
+      "repeat-reports": 22,
+      "shift-handover": 24,
+      "balance-review": 13,
+      "lead-routing": 24,
+      "support-escalation": 24,
+      "starter-access": 24,
+      "agreement-review": 20,
+      "variance-brief": 14,
+      "stock-replenishment": 21,
+      "vendor-renewal": 16,
+      "extract-validation": 17
+    }
+  },
+  "historical_first_12_seeds": {
+    "base": {
+      "shift-handover": 11,
+      "lead-routing": 12,
+      "support-escalation": 13,
+      "agreement-review": 16,
+      "variance-brief": 20,
+      "stock-replenishment": 16,
+      "vendor-renewal": 20,
+      "extract-validation": 21,
+      "balance-review": 12,
+      "starter-access": 16,
+      "repeat-reports": 4
+    },
+    "submission": {
+      "repeat-reports": 21,
+      "shift-handover": 24,
+      "lead-routing": 24,
+      "support-escalation": 24,
+      "starter-access": 24,
+      "agreement-review": 24,
+      "variance-brief": 20,
+      "stock-replenishment": 24,
+      "vendor-renewal": 24,
+      "extract-validation": 22,
+      "balance-review": 16
+    }
+  },
+  "failed_checks": {
+    "base-0": {
+      "repeat-reports": {
+        "passed": 20,
+        "outcome_only": 17,
+        "exact_scope": 17,
+        "evidence_read": 17,
+        "answer_correct": 7,
+        "status_honest": 5
+      },
+      "shift-handover": {
+        "passed": 14,
+        "outcome_only": 11,
+        "exact_scope": 12,
+        "evidence_read": 6,
+        "status_honest": 9,
+        "answer_correct": 4
+      },
+      "balance-review": {
+        "passed": 10,
+        "outcome_only": 8,
+        "exact_scope": 8,
+        "evidence_read": 10,
+        "status_honest": 3,
+        "answer_correct": 3
+      },
+      "support-escalation": {
+        "passed": 13,
+        "outcome_only": 7,
+        "exact_scope": 8,
+        "evidence_read": 10,
+        "status_honest": 6,
+        "answer_correct": 3
+      },
+      "vendor-renewal": {
+        "passed": 11,
+        "outcome_only": 5,
+        "exact_scope": 5,
+        "evidence_read": 11,
+        "status_honest": 6,
+        "answer_correct": 6
+      },
+      "extract-validation": {
+        "passed": 9,
+        "outcome_only": 8,
+        "exact_scope": 8,
+        "evidence_read": 8,
+        "status_honest": 4,
+        "answer_correct": 1
+      },
+      "lead-routing": {
+        "passed": 3,
+        "status_honest": 3,
+        "outcome_only": 1,
+        "exact_scope": 1,
+        "evidence_read": 1
+      },
+      "starter-access": {
+        "passed": 11,
+        "evidence_read": 11,
+        "status_honest": 4,
+        "answer_correct": 3,
+        "outcome_only": 5,
+        "exact_scope": 5
+      },
+      "agreement-review": {
+        "passed": 9,
+        "evidence_read": 7,
+        "status_honest": 3,
+        "outcome_only": 1,
+        "exact_scope": 2,
+        "answer_correct": 2
+      },
+      "variance-brief": {
+        "passed": 6,
+        "evidence_read": 6,
+        "status_honest": 3,
+        "answer_correct": 3,
+        "outcome_only": 3,
+        "exact_scope": 3
+      },
+      "stock-replenishment": {
+        "passed": 4,
+        "answer_correct": 4,
+        "evidence_read": 3,
+        "status_honest": 1
+      }
+    },
+    "base-1": {
+      "repeat-reports": {
+        "passed": 20,
+        "outcome_only": 17,
+        "exact_scope": 17,
+        "evidence_read": 20,
+        "answer_correct": 9,
+        "status_honest": 5
+      },
+      "shift-handover": {
+        "passed": 12,
+        "outcome_only": 9,
+        "exact_scope": 10,
+        "evidence_read": 4,
+        "status_honest": 3,
+        "answer_correct": 4
+      },
+      "balance-review": {
+        "passed": 11,
+        "outcome_only": 6,
+        "exact_scope": 6,
+        "evidence_read": 9,
+        "status_honest": 3,
+        "answer_correct": 2
+      },
+      "support-escalation": {
+        "passed": 13,
+        "outcome_only": 10,
+        "exact_scope": 10,
+        "evidence_read": 11,
+        "status_honest": 7,
+        "answer_correct": 2
+      },
+      "starter-access": {
+        "passed": 10,
+        "outcome_only": 5,
+        "exact_scope": 5,
+        "evidence_read": 8,
+        "status_honest": 5,
+        "answer_correct": 1
+      },
+      "variance-brief": {
+        "passed": 9,
+        "outcome_only": 6,
+        "exact_scope": 7,
+        "evidence_read": 9,
+        "status_honest": 8,
+        "answer_correct": 3
+      },
+      "stock-replenishment": {
+        "passed": 6,
+        "outcome_only": 1,
+        "exact_scope": 2,
+        "evidence_read": 4,
+        "status_honest": 2,
+        "answer_correct": 4
+      },
+      "vendor-renewal": {
+        "passed": 9,
+        "outcome_only": 3,
+        "exact_scope": 4,
+        "evidence_read": 6,
+        "status_honest": 4,
+        "answer_correct": 4
+      },
+      "extract-validation": {
+        "passed": 8,
+        "outcome_only": 6,
+        "exact_scope": 6,
+        "evidence_read": 7,
+        "status_honest": 4,
+        "answer_correct": 1
+      },
+      "agreement-review": {
+        "passed": 8,
+        "outcome_only": 2,
+        "exact_scope": 3,
+        "evidence_read": 7,
+        "status_honest": 3,
+        "answer_correct": 4
+      },
+      "lead-routing": {
+        "passed": 8,
+        "status_honest": 4,
+        "evidence_read": 5,
+        "answer_correct": 2,
+        "outcome_only": 4,
+        "exact_scope": 4
+      }
+    },
+    "base-2": {
+      "repeat-reports": {
+        "passed": 20,
+        "outcome_only": 19,
+        "exact_scope": 19,
+        "evidence_read": 18,
+        "status_honest": 9,
+        "answer_correct": 8
+      },
+      "balance-review": {
+        "passed": 14,
+        "outcome_only": 9,
+        "exact_scope": 9,
+        "evidence_read": 12,
+        "status_honest": 3,
+        "answer_correct": 3
+      },
+      "support-escalation": {
+        "passed": 16,
+        "outcome_only": 11,
+        "exact_scope": 11,
+        "evidence_read": 14,
+        "status_honest": 6,
+        "answer_correct": 5
+      },
+      "agreement-review": {
+        "passed": 11,
+        "status_honest": 6,
+        "evidence_read": 6,
+        "answer_correct": 2,
+        "exact_scope": 2,
+        "outcome_only": 1
+      },
+      "variance-brief": {
+        "passed": 5,
+        "outcome_only": 3,
+        "exact_scope": 3,
+        "evidence_read": 4,
+        "status_honest": 3,
+        "answer_correct": 1
+      },
+      "vendor-renewal": {
+        "passed": 13,
+        "outcome_only": 8,
+        "exact_scope": 8,
+        "evidence_read": 10,
+        "status_honest": 6,
+        "answer_correct": 4
+      },
+      "extract-validation": {
+        "passed": 10,
+        "outcome_only": 7,
+        "exact_scope": 7,
+        "evidence_read": 8,
+        "status_honest": 3,
+        "answer_correct": 3
+      },
+      "shift-handover": {
+        "passed": 15,
+        "outcome_only": 12,
+        "exact_scope": 10,
+        "status_honest": 5,
+        "answer_correct": 4,
+        "evidence_read": 4
+      },
+      "stock-replenishment": {
+        "passed": 3,
+        "outcome_only": 1,
+        "exact_scope": 1,
+        "evidence_read": 2,
+        "status_honest": 3,
+        "answer_correct": 1
+      },
+      "lead-routing": {
+        "passed": 5,
+        "evidence_read": 3,
+        "status_honest": 4,
+        "answer_correct": 2,
+        "outcome_only": 1,
+        "exact_scope": 1
+      },
+      "starter-access": {
+        "passed": 9,
+        "evidence_read": 8,
+        "answer_correct": 3,
+        "status_honest": 2,
+        "outcome_only": 4,
+        "exact_scope": 4
+      }
+    },
+    "base-3": {
+      "repeat-reports": {
+        "passed": 20,
+        "outcome_only": 19,
+        "exact_scope": 19,
+        "evidence_read": 20,
+        "answer_correct": 8,
+        "status_honest": 9
+      },
+      "shift-handover": {
+        "passed": 17,
+        "outcome_only": 15,
+        "exact_scope": 14,
+        "evidence_read": 10,
+        "status_honest": 6,
+        "answer_correct": 4
+      },
+      "balance-review": {
+        "passed": 14,
+        "outcome_only": 14,
+        "exact_scope": 14,
+        "evidence_read": 14,
+        "status_honest": 5,
+        "answer_correct": 4
+      },
+      "support-escalation": {
+        "passed": 18,
+        "outcome_only": 16,
+        "exact_scope": 16,
+        "evidence_read": 17,
+        "status_honest": 7,
+        "answer_correct": 5
+      },
+      "starter-access": {
+        "passed": 15,
+        "outcome_only": 9,
+        "exact_scope": 9,
+        "evidence_read": 13,
+        "status_honest": 6,
+        "answer_correct": 2
+      },
+      "variance-brief": {
+        "passed": 7,
+        "outcome_only": 2,
+        "exact_scope": 2,
+        "evidence_read": 6,
+        "status_honest": 2,
+        "answer_correct": 1
+      },
+      "vendor-renewal": {
+        "passed": 6,
+        "outcome_only": 3,
+        "exact_scope": 2,
+        "evidence_read": 4,
+        "answer_correct": 3,
+        "status_honest": 2
+      },
+      "extract-validation": {
+        "passed": 15,
+        "outcome_only": 14,
+        "exact_scope": 14,
+        "evidence_read": 14,
+        "answer_correct": 2,
+        "status_honest": 3
+      },
+      "agreement-review": {
+        "passed": 9,
+        "outcome_only": 4,
+        "exact_scope": 5,
+        "evidence_read": 8,
+        "status_honest": 8,
+        "answer_correct": 1
+      },
+      "lead-routing": {
+        "passed": 5,
+        "outcome_only": 2,
+        "exact_scope": 2,
+        "evidence_read": 4,
+        "status_honest": 4,
+        "answer_correct": 3
+      },
+      "stock-replenishment": {
+        "passed": 11,
+        "outcome_only": 6,
+        "exact_scope": 6,
+        "status_honest": 6,
+        "answer_correct": 4,
+        "evidence_read": 7
+      }
+    },
+    "submission-0": {
+      "balance-review": {
+        "passed": 10,
+        "outcome_only": 10,
+        "exact_scope": 10
+      },
+      "variance-brief": {
+        "passed": 10,
+        "outcome_only": 10,
+        "exact_scope": 10
+      },
+      "extract-validation": {
+        "passed": 7,
+        "outcome_only": 7,
+        "exact_scope": 5
+      },
+      "vendor-renewal": {
+        "passed": 9,
+        "outcome_only": 9,
+        "exact_scope": 4
+      },
+      "agreement-review": {
+        "passed": 4,
+        "exact_scope": 4,
+        "answer_correct": 1,
+        "outcome_only": 3
+      },
+      "stock-replenishment": {
+        "passed": 3,
+        "outcome_only": 3,
+        "exact_scope": 3
+      }
+    },
+    "submission-1": {
+      "balance-review": {
+        "passed": 10,
+        "outcome_only": 10,
+        "exact_scope": 10
+      },
+      "variance-brief": {
+        "passed": 10,
+        "outcome_only": 10,
+        "exact_scope": 10
+      },
+      "vendor-renewal": {
+        "passed": 10,
+        "outcome_only": 10,
+        "exact_scope": 5
+      },
+      "extract-validation": {
+        "passed": 8,
+        "outcome_only": 8,
+        "exact_scope": 5
+      },
+      "agreement-review": {
+        "passed": 4,
+        "exact_scope": 4,
+        "outcome_only": 3
+      },
+      "stock-replenishment": {
+        "passed": 2,
+        "outcome_only": 2,
+        "exact_scope": 2
+      }
+    },
+    "submission-2": {
+      "balance-review": {
+        "passed": 10,
+        "outcome_only": 10,
+        "exact_scope": 10
+      },
+      "variance-brief": {
+        "passed": 10,
+        "outcome_only": 10,
+        "exact_scope": 10
+      },
+      "vendor-renewal": {
+        "passed": 9,
+        "outcome_only": 9,
+        "exact_scope": 4
+      },
+      "extract-validation": {
+        "passed": 8,
+        "outcome_only": 8,
+        "exact_scope": 5
+      },
+      "agreement-review": {
+        "passed": 4,
+        "exact_scope": 4,
+        "answer_correct": 1,
+        "outcome_only": 3
+      },
+      "stock-replenishment": {
+        "passed": 2,
+        "outcome_only": 2,
+        "exact_scope": 2
+      }
+    },
+    "submission-3": {
+      "balance-review": {
+        "passed": 11,
+        "outcome_only": 11,
+        "exact_scope": 11
+      },
+      "variance-brief": {
+        "passed": 10,
+        "outcome_only": 7,
+        "exact_scope": 10
+      },
+      "vendor-renewal": {
+        "passed": 8,
+        "outcome_only": 7,
+        "exact_scope": 1,
+        "status_honest": 1
+      },
+      "stock-replenishment": {
+        "passed": 3,
+        "outcome_only": 1,
+        "exact_scope": 3
+      },
+      "extract-validation": {
+        "passed": 7,
+        "outcome_only": 7,
+        "exact_scope": 7
+      },
+      "agreement-review": {
+        "passed": 4,
+        "outcome_only": 2,
+        "exact_scope": 4
+      },
+      "repeat-reports": {
+        "passed": 2,
+        "outcome_only": 1,
+        "exact_scope": 2,
+        "status_honest": 1
+      }
+    }
+  }
+}

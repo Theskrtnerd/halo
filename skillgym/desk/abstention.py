@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 
 from skillgym.desk.episode import Episode
-from skillgym.desk.items import TRAIN_FAMILIES, build_fixture, generate
+from skillgym.desk.items import TRAIN_FAMILIES, VERSION, build_fixture, generate
 
 # Each entry asks for a distinct operation. Anchors constrain the requested
 # answer without supplying a teacher completion, including for open writing.
@@ -53,20 +53,32 @@ DEV = (
     ("glossary", "Where in a {noun} handbook would I find an alphabetical list of definitions?", "glossary"),
     ("clock", "It is {b} o'clock. What minute does the minute hand point to?", "zero|12|00"),
 )
-FIELDS = {"train": ("component", "opened", "title", "signature"), "dev": ("status", "revision")}
+TEST = (
+    ("seconds", "A timer runs for {b} minutes. How many seconds pass?", "{seconds}"),
+    ("triple", "A box holds {a} pieces. Give me the total for three boxes.", "{triple}"),
+    ("acrostic", "Start a short acrostic with the word {noun}.", "{noun}"),
+    ("postcard", "Write a postcard mentioning the {noun} I found at the beach.", "{noun}"),
+    ("variable", "In Python, assign {a} to a variable called {noun}.", "{noun}"),
+    ("tag", "Make a closing HTML tag for a custom element called {noun}.", "</{noun}>"),
+)
+FIELDS = {"train": ("component", "opened", "title", "signature"), "dev": ("status", "revision"), "test": ("owner",)}
 
 
 @dataclass(frozen=True)
 class AbstentionItem:
     seed: int
     split: str
+    allow_test: bool = False
 
     def __post_init__(self):
+        if self.split == "test" and not self.allow_test:
+            raise ValueError("test requires explicit opt-in")
         if self.split not in FIELDS:
-            raise ValueError("no-skill supports train and dev")
+            raise ValueError("unknown no-skill split")
 
     def metadata(self):
         return {
+            **({"skillgym_version": VERSION} if self.split != "train" else {}),
             "item_id": f"desk-{self.split}-no-skill-{self.seed}",
             "seed": self.seed,
             "split": self.split,
@@ -79,9 +91,11 @@ class AbstentionItem:
 
     def episode(self, condition="shelf"):
         rng = random.Random(f"abstention/{self.split}/{self.seed}")
-        fixture = build_fixture(generate(self.seed, self.split, rng.choice(TRAIN_FAMILIES)))
+        fixture = build_fixture(
+            generate(self.seed, self.split, rng.choice(TRAIN_FAMILIES), allow_test=self.allow_test)
+        )
         env = AbstentionEpisode(self, condition, fixture)
-        intents = TRAIN if self.split == "train" else DEV
+        intents = {"train": TRAIN, "dev": DEV, "test": TEST}[self.split]
         index = self.seed % (len(intents) + len(FIELDS[self.split]))
         env.record = None
         if index >= len(intents):
@@ -89,6 +103,10 @@ class AbstentionItem:
             env.intent = "read-" + field
             env.record = next(iter(env.records["issues"]))
             env.request = f"What is the recorded {field} for issue {env.record}?"
+            if self.split == "dev":
+                env.request = f"I need the {field} field from {env.record} for my notes. What does it say?"
+            elif self.split == "test":
+                env.request = f"Who owns {env.record} according to the tracker?"
             env.pattern = re.escape(str(env.records["issues"][env.record][field]))
         else:
             env.intent, prompt, pattern = intents[index]
@@ -109,7 +127,15 @@ class AbstentionItem:
                     "whistle",
                 ]
             )
+            if self.split == "dev":
+                noun = rng.choice(("flute", "pebble", "paddle", "mug", "brooch", "button"))
+                a += 200
+            elif self.split == "test":
+                noun = rng.choice(("wallet", "coin", "camera", "ribbon"))
+                a += 400
             args = {
+                "seconds": b * 60,
+                "triple": a * 3,
                 "a": a,
                 "b": b,
                 "noun": noun,
