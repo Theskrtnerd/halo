@@ -153,6 +153,13 @@ def train(smoke: bool, recipe: str = "", seed: int = 7300):
             config.update(num_train_epochs=int(recipe[-1]), learning_rate=2e-5)
         elif recipe not in ("fixed", "mixed", "full"):
             raise ValueError(recipe)
+    if family_recipe or recipe == "desk_abstention":
+        from skillgym.export import dated_harmony_template  # noqa: PLC0415 (mounted checkout)
+
+        probes = json.loads((STORE / "diagnosis/desk/parity.json").read_text())
+        frozen = Path("/tmp/skillgym-training-harmony.jinja")
+        frozen.write_text(dated_harmony_template(Path(config["chat_template"]).read_text(), probes))
+        config["chat_template"] = str(frozen)
     if family_recipe:
         config.update(num_train_epochs=family_recipe[1], learning_rate=family_recipe[2])
     if recipe == "family11_a_default":
