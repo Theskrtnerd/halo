@@ -19,6 +19,20 @@ class ReplayError(ValueError):
     """A logged trajectory disagrees with its reconstructed episode."""
 
 
+def dated_harmony_template(template, probes):
+    """Keep the recorded system date when a bake or a server starts on a later day."""
+    dates = set()
+    for probe in probes:
+        match = re.search(r"^Current date: (\d{4}-\d{2}-\d{2})$", probe["rendered"], re.M)
+        if match is None:
+            raise ValueError("Missing system date in Harmony parity probe")
+        dates.add(match[1])
+    expression = 'strftime_now("%Y-%m-%d")'
+    if len(dates) != 1 or template.count(expression) != 1:
+        raise ValueError("Cannot reproduce the date in the training parity probes")
+    return template.replace(expression, json.dumps(dates.pop()))
+
+
 def harmony_messages(messages):
     """Serialize parallel calls in execution order for the single-recipient Harmony template."""
     turns = iter(messages)

@@ -14,7 +14,7 @@ from halo.data.chat_render import resolve_final_turn_closers
 from halo.data.preprocessed.metadata import PreprocessedDatasetMetadata, PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids
 from skillgym.desk import TRAIN_FAMILIES
-from skillgym.export import combine_decision_labels, harmony_decision, harmony_decisions
+from skillgym.export import combine_decision_labels, dated_harmony_template, harmony_decision, harmony_decisions
 
 MARKER = "<|start|>assistant"
 
@@ -51,6 +51,9 @@ def bake(store, dest, all_turns=False, sources=("teacher",)):
     model = (store / "base_path").read_text()
     tokenizer = AutoTokenizer.from_pretrained(model)
     template = Path("jinja-templates/gpt-oss/gpt-oss-harmony.jinja").read_text()
+    if "teacher-abstention" in sources:
+        reference = json.loads((store / "diagnosis/desk/parity.json").read_text())
+        template = dated_harmony_template(template, reference)
     tokenizer.chat_template = template
     eos = resolve_eos_token_ids(tokenizer, generation_config=GenerationConfig.from_pretrained(model))
     splits = {"train": [], "validation": []}
