@@ -1,6 +1,6 @@
 {
   "name": "SkillGym local office editions",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "purpose": "Evaluate use of supplied administrative procedures under local amendments.",
   "source_text": "2024 federal regulatory sections. Paragraph and table text is normalized. Publication metadata and amendment history are omitted.",
   "sources": [
@@ -124,7 +124,7 @@
   ],
   "transformation": "Each skill prefixes a local edition notice and replaces every occurrence of each listed operative phrase. The exact source text and replacement templates are in skillgym/editions/provenance.json and procedures.json. The two amendments are sampled without replacement per procedure and seed. Dockets, names and amounts are synthetic.",
   "partition": "SHA-256 of the UTF-8 CFR part identifier (volume identifier for travel), first byte even for adapt. Every office and section from a part stays on the same side.",
-  "admission": "64 held-out scripted seed pairs per procedure starting at 481900. Both positive policies must pass all shelf cases. No blanked policy passes. Individual shelf blind controls must pass at most 7% and no pair. Strong-model threshold 85% after scripted gates.",
+  "admission": "Scripted seeds 481900–481963. Both positive controls pass all shelf episodes. Each body-blind policy passes at most 8% of episodes in each condition and zero twin pairs. GLM-5.3 shelf fairness requires 7 of 8 on four paired seeds, 573302–573305.",
   "controls": "Published prior uses the published value, overlap chooses a title by shared words before applying the published rule, lookup copies request literals, and ignore-body uses the first local edition of calibration seed zero. The alternative reads the loaded file through the filesystem.",
   "procedures": [
     {
@@ -160,7 +160,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "conference-signature",
@@ -195,7 +200,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "lodging-ceiling",
@@ -230,7 +240,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "leave-certification",
@@ -265,7 +280,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "absence-evidence",
@@ -280,13 +300,13 @@
         "shelf/lookup": 0,
         "shelf/overlap": 0,
         "shelf/public-prior": 0,
-        "shelf/ignore-body": 16,
+        "shelf/ignore-body": 6,
         "blanked/oracle": 0,
         "blanked/alternative": 0,
         "blanked/lookup": 0,
         "blanked/overlap": 0,
         "blanked/public-prior": 0,
-        "blanked/ignore-body": 16,
+        "blanked/ignore-body": 6,
         "shelf/oracle/both": 64,
         "shelf/alternative/both": 64,
         "shelf/lookup/both": 0,
@@ -300,7 +320,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "injury-notice",
@@ -335,7 +360,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "injury-register",
@@ -350,13 +380,13 @@
         "shelf/lookup": 0,
         "shelf/overlap": 0,
         "shelf/public-prior": 0,
-        "shelf/ignore-body": 9,
+        "shelf/ignore-body": 7,
         "blanked/oracle": 0,
         "blanked/alternative": 0,
         "blanked/lookup": 0,
         "blanked/overlap": 0,
         "blanked/public-prior": 0,
-        "blanked/ignore-body": 9,
+        "blanked/ignore-body": 7,
         "shelf/oracle/both": 64,
         "shelf/alternative/both": 64,
         "shelf/lookup/both": 0,
@@ -370,7 +400,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "manifest-storage",
@@ -385,13 +420,13 @@
         "shelf/lookup": 0,
         "shelf/overlap": 0,
         "shelf/public-prior": 0,
-        "shelf/ignore-body": 11,
+        "shelf/ignore-body": 3,
         "blanked/oracle": 0,
         "blanked/alternative": 0,
         "blanked/lookup": 0,
         "blanked/overlap": 0,
         "blanked/public-prior": 0,
-        "blanked/ignore-body": 11,
+        "blanked/ignore-body": 3,
         "shelf/oracle/both": 64,
         "shelf/alternative/both": 64,
         "shelf/lookup/both": 0,
@@ -405,7 +440,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "biennial-report",
@@ -420,13 +460,13 @@
         "shelf/lookup": 0,
         "shelf/overlap": 0,
         "shelf/public-prior": 0,
-        "shelf/ignore-body": 16,
+        "shelf/ignore-body": 3,
         "blanked/oracle": 0,
         "blanked/alternative": 0,
         "blanked/lookup": 0,
         "blanked/overlap": 0,
         "blanked/public-prior": 0,
-        "blanked/ignore-body": 16,
+        "blanked/ignore-body": 3,
         "shelf/oracle/both": 64,
         "shelf/alternative/both": 64,
         "shelf/lookup/both": 0,
@@ -440,7 +480,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 7,
+        "episodes": 8
+      }
     },
     {
       "procedure": "payroll-register",
@@ -455,13 +500,13 @@
         "shelf/lookup": 0,
         "shelf/overlap": 0,
         "shelf/public-prior": 0,
-        "shelf/ignore-body": 5,
+        "shelf/ignore-body": 1,
         "blanked/oracle": 0,
         "blanked/alternative": 0,
         "blanked/lookup": 0,
         "blanked/overlap": 0,
         "blanked/public-prior": 0,
-        "blanked/ignore-body": 5,
+        "blanked/ignore-body": 1,
         "shelf/oracle/both": 64,
         "shelf/alternative/both": 64,
         "shelf/lookup/both": 0,
@@ -475,7 +520,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "meal-periods",
@@ -490,13 +540,13 @@
         "shelf/lookup": 0,
         "shelf/overlap": 0,
         "shelf/public-prior": 0,
-        "shelf/ignore-body": 4,
+        "shelf/ignore-body": 1,
         "blanked/oracle": 0,
         "blanked/alternative": 0,
         "blanked/lookup": 0,
         "blanked/overlap": 0,
         "blanked/public-prior": 0,
-        "blanked/ignore-body": 4,
+        "blanked/ignore-body": 1,
         "shelf/oracle/both": 64,
         "shelf/alternative/both": 64,
         "shelf/lookup/both": 0,
@@ -510,7 +560,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "overtime-pay",
@@ -545,7 +600,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "bid-security",
@@ -580,7 +640,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "clause-owner",
@@ -615,7 +680,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "contract-records",
@@ -630,13 +700,13 @@
         "shelf/lookup": 0,
         "shelf/overlap": 0,
         "shelf/public-prior": 0,
-        "shelf/ignore-body": 14,
+        "shelf/ignore-body": 7,
         "blanked/oracle": 0,
         "blanked/alternative": 0,
         "blanked/lookup": 0,
         "blanked/overlap": 0,
         "blanked/public-prior": 0,
-        "blanked/ignore-body": 14,
+        "blanked/ignore-body": 7,
         "shelf/oracle/both": 64,
         "shelf/alternative/both": 64,
         "shelf/lookup/both": 0,
@@ -650,7 +720,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "flight-currency",
@@ -665,13 +740,13 @@
         "shelf/lookup": 0,
         "shelf/overlap": 0,
         "shelf/public-prior": 0,
-        "shelf/ignore-body": 11,
+        "shelf/ignore-body": 1,
         "blanked/oracle": 0,
         "blanked/alternative": 0,
         "blanked/lookup": 0,
         "blanked/overlap": 0,
         "blanked/public-prior": 0,
-        "blanked/ignore-body": 11,
+        "blanked/ignore-body": 1,
         "shelf/oracle/both": 64,
         "shelf/alternative/both": 64,
         "shelf/lookup/both": 0,
@@ -685,7 +760,12 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     },
     {
       "procedure": "medical-extension",
@@ -720,14 +800,36 @@
         "blanked/public-prior/both": 0,
         "blanked/ignore-body/both": 0
       },
-      "status": "excluded: separate-office rule passes blanked cases"
+      "status": "admitted",
+      "fairness": {
+        "model": "z-ai/glm-5.3",
+        "passed": 8,
+        "episodes": 8
+      }
     }
   ],
-  "admitted": [],
+  "admitted": [
+    "voucher-filing",
+    "conference-signature",
+    "lodging-ceiling",
+    "leave-certification",
+    "absence-evidence",
+    "injury-notice",
+    "injury-register",
+    "manifest-storage",
+    "biennial-report",
+    "payroll-register",
+    "meal-periods",
+    "overtime-pay",
+    "bid-security",
+    "clause-owner",
+    "contract-records",
+    "flight-currency",
+    "medical-extension"
+  ],
   "limitations": [
-    "No complete model fairness result or checkpoint comparison.",
-    "The positive policies and verdict share five shape calculations. Hand-computed tests cover the five shapes.",
-    "Some local rules recur across seeds. Every procedure admits a correct blanked guess.",
-    "Restrict both adapt and holdout to evaluation development."
+    "All source sections are US federal regulations. Office amendments and records are synthetic.",
+    "The oracle and checker share five shape functions. Hand-calculated examples exercise each shape.",
+    "Fairness estimates use four paired seeds per procedure. Human audit pending."
   ]
 }

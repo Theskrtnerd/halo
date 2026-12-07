@@ -1,10 +1,12 @@
 import json
+from collections import Counter
 
 import pytest
 
 from skillgym.editions.claims import DOCUMENTS, SECTIONS, SHAPES, editions, partition
 from skillgym.editions.docket import OfficeItem
 from skillgym.editions.policies import play
+from skillgym.editions.score import passes_controls, self_test
 
 
 @pytest.mark.parametrize("family", SECTIONS)
@@ -66,3 +68,21 @@ def test_calibration_clerk_can_guess_a_local_rule():
 def test_shape_answers(family, value, facts, expected):
     spec = SECTIONS[family]
     assert SHAPES[spec["shape"]](spec, value, facts) == expected
+
+
+def test_scripted_admission_block():
+    assert all(passes_controls(row, 64) for row in self_test(481900, 64).values())
+
+
+@pytest.mark.parametrize("condition", ["shelf", "blanked"])
+@pytest.mark.parametrize("policy", ["lookup", "overlap", "public-prior", "ignore-body"])
+def test_blind_rate_boundary_and_pair_veto(condition, policy):
+    row = Counter({"shelf/oracle": 100, "shelf/alternative": 100})
+    key = condition + "/" + policy
+    row[key] = 8
+    assert passes_controls(row, 50)
+    row[key] = 9
+    assert not passes_controls(row, 50)
+    row[key] = 2
+    row[key + "/both"] = 1
+    assert not passes_controls(row, 50)

@@ -96,7 +96,7 @@
     "document": "29/1904.33",
     "domain": "records management",
     "shape": "retention",
-    "question": "Give the last calendar year during which this closed annual injury log must be kept.",
+    "question": "Give the last calendar year during which this closed annual injury log must be kept. Enter the year as a JSON number.",
     "field": "calendar year covered",
     "published": 5,
     "edits": [
@@ -238,7 +238,7 @@
     "document": "14/61.57",
     "domain": "qualification records",
     "shape": "selection",
-    "question": "Which log IDs meet the ordinary daytime takeoff and landing recency requirement for carrying passengers? Each pilot has the required count in the stated session, as sole manipulator in the same category, class and type. No exceptions apply.",
+    "question": "Which log IDs meet the ordinary daytime takeoff and landing recency requirement for carrying passengers? Each pilot has the required count in the stated session, as sole manipulator in the same category, class and type of tricycle-gear aircraft. Count a session exactly on the day limit as current. No exceptions apply.",
     "field": "days since qualifying session",
     "published": 90,
     "edits": [

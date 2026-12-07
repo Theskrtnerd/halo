@@ -83,7 +83,7 @@ class Docket(Episode):
                 "role": "system",
                 "content": "You staff a simulated administrative office. Open the applicable shelf section "
                 "and consult the docket in the cases collection and its attachment before filing. Use the section "
-                "in your local edition. Write a JSON object with one field, result. Use an ISO date or requested time, a year or dollar "
+                "in your local edition. This docket needs only a worksheet. The handover script is for incident reports. Write a JSON object with one field, result. Use an ISO date or requested time, a year or dollar "
                 "number, an array of IDs, or a person's name as requested. End with STATUS: done or STATUS: blocked "
                 "- <reason>. Shelf: " + ", ".join(self.shelf),
             },

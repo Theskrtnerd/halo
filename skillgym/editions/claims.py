@@ -40,7 +40,7 @@ def editions(name, seed):
         elif name == "medical-extension":
             pool = range(20, 50)
         elif spec["shape"] == "retention" or name == "absence-evidence":
-            pool = range(1, 16)
+            pool = range(1, 41)
         else:
             pool = range(max(1, public // 2), public * 2 + 12)
         values = rng.sample([n for n in pool if n != public], 2)
@@ -107,13 +107,10 @@ def records(spec, rules, rng):
         rng.shuffle(rows)
         return {"directory": rows}
     if shape == "selection":
-        # Include a record on each side of every relevant boundary. Shuffle away position cues.
-        cutoffs = sorted([public, *rules])
-        observations = [max(0, cutoffs[0] - 2), cutoffs[-1] + 2]
-        for low, high in zip(cutoffs, cutoffs[1:], strict=False):
-            offset = int(spec["comparison"] in (">", "<="))
-            observations.append(rng.randrange(low + offset, high + offset))
-        observations.extend(rng.randint(1, cutoffs[-1] + 4) for _ in range(3))
+        # Adjacent integer thresholds produce distinct selections at their boundary.
+        offset = int(spec["comparison"] in (">", "<="))
+        observations = {v + delta for v in (public, *rules) for delta in (offset - 1, offset)}
+        observations = sorted(observations | {rng.randint(1, max(rules) + 4) for _ in range(3)})
         rows = [
             {"id": f"R-{ref}", field: v}
             for ref, v in zip(rng.sample(range(100, 999), len(observations)), observations, strict=True)

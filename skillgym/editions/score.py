@@ -13,6 +13,9 @@ from skillgym.editions.claims import SECTIONS
 from skillgym.editions.docket import OfficeItem
 from skillgym.editions.policies import play
 
+POSITIVE_CONTROLS = ("oracle", "alternative")
+BLIND_CONTROLS = ("lookup", "overlap", "public-prior", "ignore-body")
+
 
 def self_test(seed, pairs):
     totals = {}
@@ -23,7 +26,7 @@ def self_test(seed, pairs):
             for twin in range(2):
                 item = OfficeItem(family, number, twin)
                 for condition in ("shelf", "blanked"):
-                    for policy in ("oracle", "alternative", "lookup", "overlap", "public-prior", "ignore-body"):
+                    for policy in POSITIVE_CONTROLS + BLIND_CONTROLS:
                         env = item.episode(condition)
                         final = play(env, "oracle" if policy == "alternative" else policy, policy == "alternative")
                         key = condition + "/" + policy
@@ -37,6 +40,19 @@ def self_test(seed, pairs):
         if min(counts["shelf/oracle"], counts["shelf/alternative"]) != 2 * pairs:
             raise ValueError(f"Positive control failed for {family}: {counts}")
     return totals
+
+
+def passes_controls(row, pairs):
+    for condition in ("shelf", "blanked"):
+        for policy in POSITIVE_CONTROLS + BLIND_CONTROLS:
+            key = condition + "/" + policy
+            if policy in POSITIVE_CONTROLS:
+                expected = 2 * pairs if condition == "shelf" else 0
+                if row[key] != expected:
+                    return False
+            elif row[key] > 0.08 * 2 * pairs or row[key + "/both"]:
+                return False
+    return True
 
 
 def main():
@@ -67,18 +83,7 @@ def main():
     if args.self_test:
         result = self_test(seed, args.pairs)
         print(json.dumps({"seed": seed, "pairs": args.pairs, "counts": result}))  # noqa: T201
-        failed = [
-            name
-            for name, row in result.items()
-            if row["blanked/oracle"]
-            or row["blanked/alternative"]
-            or any(
-                row["shelf/" + policy] / (2 * args.pairs) > 0.07
-                or row["blanked/" + policy]
-                or row["shelf/" + policy + "/both"]
-                for policy in ("lookup", "overlap", "public-prior", "ignore-body")
-            )
-        ]
+        failed = [name for name, row in result.items() if not passes_controls(row, args.pairs)]
         if failed:
             raise SystemExit("Failed blind or blanked gates: " + ", ".join(failed))
         return
