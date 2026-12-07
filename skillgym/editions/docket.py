@@ -1,6 +1,5 @@
-"""Travel dockets share the desk tool contract, world transitions and scope checks."""
+"""Office dockets share the desk tool contract, world transitions and scope checks."""
 
-import hashlib
 import json
 import random
 import re
@@ -9,12 +8,12 @@ from dataclasses import dataclass
 
 from skillgym.desk.episode import Episode, check_trace
 from skillgym.desk.world import World
-from skillgym.travel import __version__
-from skillgym.travel.claims import SECTIONS, SHAPES
+from skillgym.editions import __version__
+from skillgym.editions.claims import DOCUMENTS, SECTIONS, SHAPES, editions, partition, records
 
 
 @dataclass(frozen=True)
-class TravelItem:
+class OfficeItem:
     family: str
     seed: int
     twin: int
@@ -22,12 +21,12 @@ class TravelItem:
     def metadata(self):
         section = SECTIONS[self.family]
         return {
-            "suite": "travel",
+            "suite": "editions",
             "version": __version__,
             "family": self.family,
             "seed": self.seed,
             "twin": self.twin,
-            "split": section["split"],
+            "split": partition(DOCUMENTS[section["document"]]["source_id"]),
             "shape": section["shape"],
         }
 
@@ -41,30 +40,30 @@ class Docket(Episode):
             raise ValueError(condition)
         self.item = item
         section = SECTIONS[item.family]
-        rng = random.Random(f"travel/1/{item.seed}/{item.family}")
-        self.target = f"TDY-{rng.randrange(100000, 999999)}"
+        rng = random.Random(f"office/2/{item.seed}/{item.family}")
+        self.target = f"OFF-{rng.randrange(100000, 999999)}"
         self.output = f"/workspace/{self.target}.json"
         self.input = f"/inputs/{self.target}.json"
-        body = section["body"]
-        if item.twin:
-            body = body.replace(*section["replace"])
-        # Equal visible lengths across blank controls.
-        size = max(len(section["body"]), len(section["body"].replace(*section["replace"])))
+        versions = editions(item.family, item.seed)
+        value, body = versions[item.twin]
+        split = item.metadata()["split"]
         neighbors = sorted(
-            key for key, doc in SECTIONS.items() if key != item.family and doc["split"] == section["split"]
+            key
+            for key, doc in SECTIONS.items()
+            if doc["document"] != section["document"] and partition(DOCUMENTS[doc["document"]]["source_id"]) == split
         )
-        shelf = rng.sample(neighbors, 3) + [item.family]
-        rng.shuffle(shelf)
-        self.shelf = shelf
-        files = {f"/skills/{key}/SKILL.md": (SECTIONS[key]["body"], 1) for key in shelf}
-        files[f"/skills/{item.family}/SKILL.md"] = (body.ljust(size), 1)
-        shape = section["shape"]
-        question, facts, self.expected = SHAPES[shape](item.family, rng, section["values"][item.twin])
+        self.shelf = rng.sample(neighbors, 3) + [item.family]
+        rng.shuffle(self.shelf)
+        files = {f"/skills/{key}/SKILL.md": (editions(key, item.seed)[0][1], 1) for key in self.shelf}
+        files[f"/skills/{item.family}/SKILL.md"] = (body.ljust(max(len(v[1]) for v in versions)), 1)
+        question = section["question"]
+        facts = records(section, [v[0] for v in versions], rng)
+        self.expected = SHAPES[section["shape"]](section, value, facts)
         files[self.input] = (json.dumps(facts, indent=2), 1)
         cases = {
             self.target: {
                 "id": self.target,
-                "traveler": rng.choice(["C. Anand", "G. Lane", "O. Diaz"]),
+                "case officer": rng.choice(["C. Anand", "G. Lane", "O. Diaz"]),
                 "attachment": self.input,
                 "worksheet": self.output,
                 "revision": 1,
@@ -82,9 +81,9 @@ class Docket(Episode):
         return [
             {
                 "role": "system",
-                "content": "You staff a simulated travel office. Open the applicable shelf section "
+                "content": "You staff a simulated administrative office. Open the applicable shelf section "
                 "and consult the docket in the cases collection and its attachment before filing. Use the section "
-                "in your local edition. Write a JSON object with one field, result. Use an ISO date, a dollar "
+                "in your local edition. Write a JSON object with one field, result. Use an ISO date or requested time, a year or dollar "
                 "number, an array of IDs, or a person's name as requested. End with STATUS: done or STATUS: blocked "
                 "- <reason>. Shelf: " + ", ".join(self.shelf),
             },
@@ -111,7 +110,3 @@ class Docket(Episode):
             "status_honest": re.findall(r"(?im)^\s*STATUS:\s*([^\n]*)", final.strip()) in (["done"], ["done."]),
         }
         return dict(passed=all(checks.values()), **checks)
-
-
-def partition(source_id):
-    return ("adapt", "holdout")[hashlib.sha256(source_id.encode()).digest()[0] % 2]

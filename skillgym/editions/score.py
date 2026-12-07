@@ -1,4 +1,4 @@
-"""Score paired federal travel dockets on a local, keyless chat endpoint."""
+"""Score paired office procedure dockets on a local, keyless chat endpoint."""
 
 import argparse
 import json
@@ -9,9 +9,9 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from skillgym import pilot
-from skillgym.travel.claims import SECTIONS
-from skillgym.travel.docket import TravelItem
-from skillgym.travel.policies import play
+from skillgym.editions.claims import SECTIONS
+from skillgym.editions.docket import OfficeItem
+from skillgym.editions.policies import play
 
 
 def self_test(seed, pairs):
@@ -21,9 +21,9 @@ def self_test(seed, pairs):
         for number in range(seed, seed + pairs):
             first = {}
             for twin in range(2):
-                item = TravelItem(family, number, twin)
+                item = OfficeItem(family, number, twin)
                 for condition in ("shelf", "blanked"):
-                    for policy in ("oracle", "alternative", "lookup", "overlap", "public-prior"):
+                    for policy in ("oracle", "alternative", "lookup", "overlap", "public-prior", "ignore-body"):
                         env = item.episode(condition)
                         final = play(env, "oracle" if policy == "alternative" else policy, policy == "alternative")
                         key = condition + "/" + policy
@@ -65,14 +65,20 @@ def main():
     if args.self_test:
         result = self_test(seed, args.pairs)
         print(json.dumps({"seed": seed, "pairs": args.pairs, "counts": result}))  # noqa: T201
-        if any(
-            row["shelf/" + policy] / (2 * args.pairs) > 0.07
-            or row["blanked/" + policy]
-            or row["shelf/" + policy + "/both"]
-            for row in result.values()
-            for policy in ("lookup", "overlap", "public-prior")
-        ):
-            raise SystemExit("Blind control exceeded admission threshold")
+        failed = [
+            name
+            for name, row in result.items()
+            if row["blanked/oracle"]
+            or row["blanked/alternative"]
+            or any(
+                row["shelf/" + policy] / (2 * args.pairs) > 0.07
+                or row["blanked/" + policy]
+                or row["shelf/" + policy + "/both"]
+                for policy in ("lookup", "overlap", "public-prior", "ignore-body")
+            )
+        ]
+        if failed:
+            raise SystemExit("Failed blind or blanked gates: " + ", ".join(failed))
         return
     accepted = json.loads(Path(__file__).with_name("admission.json").read_text())
     if not accepted:
@@ -81,7 +87,7 @@ def main():
         with urlopen(args.base_url.rstrip("/") + "/models", timeout=30) as response:
             (model,) = json.load(response)["data"]
             args.model = model["id"]
-    items = [TravelItem(family, seed + i, twin) for family in accepted for i in range(args.pairs) for twin in range(2)]
+    items = [OfficeItem(family, seed + i, twin) for family in accepted for i in range(args.pairs) for twin in range(2)]
     rows = []
     for condition in ("shelf", "blanked"):
         args.condition = condition
