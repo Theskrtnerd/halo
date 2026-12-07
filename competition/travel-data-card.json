@@ -1,0 +1,157 @@
+{
+  "name": "SkillGym federal travel dockets",
+  "version": "1.0.0",
+  "status": "Rejected at blind-policy admission",
+  "source": "2024 annual edition, 41 CFR, volume 4, US federal government work",
+  "volume_sha256": "85b8a6282ae4873d39532bfacd6769243a0a12aa811393234c44eddfd4cdf77d",
+  "transformations": "Retain section subject and paragraphs. Normalize XML whitespace, flatten table rows and omit publication metadata, table headers and amendment history. The second edition substitutes one literal recorded per section. Dockets and worksheets are synthetic.",
+  "partition": "First byte of SHA-256 of the UTF-8 source_id, even for adapt, odd for holdout. Shelf distractors stay within partition.",
+  "considered_sections": [
+    "301-10.402",
+    "301-11.1",
+    "301-11.13",
+    "301-11.14",
+    "301-11.20",
+    "301-11.25",
+    "301-11.301",
+    "301-11.303",
+    "301-11.306",
+    "301-11.31",
+    "301-11.6",
+    "301-11.7",
+    "301-51.100",
+    "301-51.3",
+    "301-52.11",
+    "301-52.15",
+    "301-52.16",
+    "301-52.17",
+    "301-52.2",
+    "301-52.4",
+    "301-52.7",
+    "301-70.602",
+    "301-70.701",
+    "301-70.803",
+    "301-70.901",
+    "301-71.104",
+    "301-71.106",
+    "301-71.204",
+    "301-71.208"
+  ],
+  "uncompiled_sections": [
+    "301-10.402",
+    "301-11.306",
+    "301-11.6",
+    "301-11.7",
+    "301-51.100",
+    "301-51.3",
+    "301-52.15",
+    "301-52.16",
+    "301-52.4",
+    "301-70.701",
+    "301-70.803",
+    "301-71.104",
+    "301-71.204",
+    "301-71.208"
+  ],
+  "selection": "Choose three distinct operational questions for each of five shapes, excluding overlapping provisions and cross-reference-only cases.",
+  "candidates": {
+    "claim-filing": {
+      "section": "301-52.7",
+      "shape": "deadline",
+      "split": "adapt"
+    },
+    "claim-payment": {
+      "section": "301-52.17",
+      "shape": "deadline",
+      "split": "adapt"
+    },
+    "expense-renewal": {
+      "section": "301-70.602",
+      "shape": "deadline",
+      "split": "adapt"
+    },
+    "shared-room": {
+      "section": "301-11.13",
+      "shape": "allowance",
+      "split": "holdout"
+    },
+    "rental-period": {
+      "section": "301-11.14",
+      "shape": "allowance",
+      "split": "adapt"
+    },
+    "expense-ceiling": {
+      "section": "301-11.303",
+      "shape": "allowance",
+      "split": "adapt"
+    },
+    "travel-status": {
+      "section": "301-11.1",
+      "shape": "eligibility",
+      "split": "holdout"
+    },
+    "rest-stop": {
+      "section": "301-11.20",
+      "shape": "eligibility",
+      "split": "holdout"
+    },
+    "laundry": {
+      "section": "301-11.31",
+      "shape": "eligibility",
+      "split": "adapt"
+    },
+    "receipt-packet": {
+      "section": "301-11.25",
+      "shape": "documentation",
+      "split": "adapt"
+    },
+    "itemized-fares": {
+      "section": "301-52.2",
+      "shape": "documentation",
+      "split": "holdout"
+    },
+    "appeal": {
+      "section": "301-52.11",
+      "shape": "documentation",
+      "split": "adapt"
+    },
+    "conference": {
+      "section": "301-71.106",
+      "shape": "authority",
+      "split": "holdout"
+    },
+    "aircraft": {
+      "section": "301-70.901",
+      "shape": "authority",
+      "split": "holdout"
+    },
+    "actual-expense": {
+      "section": "301-11.301",
+      "shape": "authority",
+      "split": "holdout"
+    }
+  },
+  "admitted": [],
+  "exclusion": "Every original-edition docket can be completed with the frozen 2024 public rule even when the supplied edition is blank.",
+  "pilot": {
+    "seeds": [
+      481900,
+      481963
+    ],
+    "pairs_per_section": 64,
+    "shelf_oracle_strict": [
+      1920,
+      1920
+    ],
+    "public_prior_blanked_strict": [
+      960,
+      1920
+    ],
+    "public_prior_shelf_both": [
+      0,
+      960
+    ]
+  },
+  "models_measured": [],
+  "human_audit": "pending"
+}

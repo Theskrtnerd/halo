@@ -1,0 +1,272 @@
+{
+  "claim-filing": {
+    "source_id": "41-CFR-2024-301-52.7",
+    "split": "adapt",
+    "shape": "deadline",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-52.7",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "When must I submit my travel claim?\n\nUnless your agency administratively requires you to submit your travel claim within a shorter timeframe, you must submit your travel claim as follows:\n\n(a) Within 5 working days after you complete your trip or period of travel; or\n\n(b) Every 30 days if you are on continuous travel status.",
+    "replace": [
+      "5 working days",
+      "8 working days"
+    ],
+    "values": [
+      5,
+      8
+    ]
+  },
+  "claim-payment": {
+    "source_id": "41-CFR-2024-301-52.17",
+    "split": "adapt",
+    "shape": "deadline",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-52.17",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "Within how many calendar days after I submit a proper travel claim must my agency reimburse my allowable expenses?\n\nYour agency must reimburse you within 30 calendar days after you submit a proper travel claim to your agency's designated approving office. Your agency must ensure that it uses a satisfactory recordkeeping system to track submission of travel claims. For example, travel claims submitted by mail, in accordance with your agency's policy, could be annotated with the time and date of receipt by your agency. Your agency could consider travel claims electronically submitted to the designated approving office as submitted on the date indicated on an e-mail log, or on the next business day if submitted after normal working hours. However, claims for the following relocation allowances are exempt from this provision:\n\n(a) Transportation and storage of household goods and professional books, papers and equipment;\n\n(b) Transportation of mobile home;\n\n(c) Transportation of a privately owned vehicle;\n\n(d) Temporary quarters subsistence expense, when not paid as lump sum;\n\n(e) Residence transaction expenses;\n\n(f) Relocation income tax allowance;\n\n(g) Use of a relocation services company;\n\n(h) Home marketing incentive payments; and\n\n(i) Allowance for property management services.",
+    "replace": [
+      "30 calendar days",
+      "21 calendar days"
+    ],
+    "values": [
+      30,
+      21
+    ]
+  },
+  "expense-renewal": {
+    "source_id": "41-CFR-2024-301-70.602",
+    "split": "adapt",
+    "shape": "deadline",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-70.602",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "How often must we reevaluate the payment of transportation and subsistence expenses to a threatened law enforcement/investigative employee?\n\nYou must reevaluate the situation every 30 days based on the same factors you considered when you first authorized the payment of the expenses.",
+    "replace": [
+      "every 30 days",
+      "every 45 days"
+    ],
+    "values": [
+      30,
+      45
+    ]
+  },
+  "shared-room": {
+    "source_id": "41-CFR-2024-301-11.13",
+    "split": "holdout",
+    "shape": "allowance",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-11.13",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "How does sharing a room with another person affect my per diem reimbursement?\n\nYour reimbursement is limited to one-half of the double occupancy rate if the person sharing the room is another Government employee on official travel. If the person sharing the room is not a Government employee on official travel, your reimbursement is limited to the single occupancy rate.",
+    "replace": [
+      "one-half",
+      "two-thirds"
+    ],
+    "values": [
+      0.5,
+      0.6666666666666666
+    ]
+  },
+  "rental-period": {
+    "source_id": "41-CFR-2024-301-11.14",
+    "split": "adapt",
+    "shape": "allowance",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-11.14",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "How is my daily lodging rate computed when I rent lodging on a long-term basis?\n\nWhen you obtain lodging on a long-term basis (e.g., weekly or monthly) your daily lodging rate is computed by dividing the total lodging cost by the number of days of occupancy for which you are entitled to per diem, provided the cost does not exceed the daily rate of conventional lodging. Otherwise the daily lodging cost is computed by dividing the total lodging cost by the number of days in the rental period. Reimbursement, including an appropriate amount for M&IE, may not exceed the maximum daily per diem rate for the TDY location.",
+    "replace": [
+      "number of days of occupancy for which you are entitled to per diem",
+      "number of days in the rental period"
+    ],
+    "values": [
+      "occupied",
+      "rented"
+    ]
+  },
+  "expense-ceiling": {
+    "source_id": "41-CFR-2024-301-11.303",
+    "split": "adapt",
+    "shape": "allowance",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-11.303",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "What is the maximum amount that I may be reimbursed under actual expense?\n\nThe maximum amount that you may be reimbursed under actual expense is limited to 300 percent (rounded to the next higher dollar) of the applicable maximum per diem rate. However, subject to your agency's policy, a lesser amount may be authorized.",
+    "replace": [
+      "300 percent",
+      "250 percent"
+    ],
+    "values": [
+      3,
+      2.5
+    ]
+  },
+  "travel-status": {
+    "source_id": "41-CFR-2024-301-11.1",
+    "split": "holdout",
+    "shape": "eligibility",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-11.1",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "When am I eligible for an allowance (per diem or actual expense)?\n\nWhen:\n\n(a) You perform official travel away from your official station, or other areas defined by your agency;\n\n(b) You incur per diem expenses while performing official travel; and\n\n(c) You are in a travel status for more than 12 hours.",
+    "replace": [
+      "more than 12 hours",
+      "more than 16 hours"
+    ],
+    "values": [
+      12,
+      16
+    ]
+  },
+  "rest-stop": {
+    "source_id": "41-CFR-2024-301-11.20",
+    "split": "holdout",
+    "shape": "eligibility",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-11.20",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "May my agency authorize a rest period for me while I am traveling?\n\n(a) Your agency may authorize a rest period not in excess of 24 hours at either an intermediate point or at your destination when:\n\n(1) Either your origin or destination is OCONUS;\n\n(2) Your scheduled flight time, including stopovers, exceeds 14 hours;\n\n(3) Travel is by a direct or usually traveled route; and\n\n(4) Travel is by coach class or premium economy class.\n\n(b) When a rest stop is authorized the applicable per diem rate is the rate for the rest stop location.\n\n(c) Your agency may authorize a rest period that exceeds 24 hours when no scheduled transportation service departs within 24 hours of your arrival at an intermediate point. To qualify for a rest period exceeding 24 hours, you must be scheduled to board the first available scheduled departure. Your agency will determine a reasonable additional length of time for any rest period exceeding 24 hours.",
+    "replace": [
+      "exceeds 14 hours",
+      "exceeds 18 hours"
+    ],
+    "values": [
+      14,
+      18
+    ]
+  },
+  "laundry": {
+    "source_id": "41-CFR-2024-301-11.31",
+    "split": "adapt",
+    "shape": "eligibility",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-11.31",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "Are laundry, cleaning and pressing of clothing expenses reimbursable?\n\nYour agency may reimburse the expenses incurred for laundry, cleaning, and pressing of clothing as a miscellaneous travel expense for TDY within CONUS. However, you must incur a minimum of four consecutive nights lodging on official travel to qualify for this reimbursement. Laundry and dry cleaning expenses have not been removed from foreign per diem rates established by the Department of State, or from non-foreign area per diem rates established by the Department of Defense. Separate claims for laundry and dry cleaning expenses incurred in foreign areas and non-foreign areas are not allowed.",
+    "replace": [
+      "four consecutive nights",
+      "six consecutive nights"
+    ],
+    "values": [
+      4,
+      6
+    ]
+  },
+  "receipt-packet": {
+    "source_id": "41-CFR-2024-301-11.25",
+    "split": "adapt",
+    "shape": "documentation",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-11.25",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "Must I provide receipts to substantiate my claimed travel expenses?\n\nYes. You must provide a lodging receipt and a receipt for every authorized expense over $75, or provide a reason acceptable to your agency explaining why you are unable to furnish the necessary receipt(s) (see § 301-52.4 of this chapter).\n\nNote to § 301-11.25: Hard copy receipts should be electronically scanned and submitted with your electronic travel claim when your agency has fully deployed ETS and notifies you that electronic scanning is available within your agency (see § 301-50.3 of this chapter). You may submit a hard copy receipt, in accordance with your agency's policies, to support a claimed travel expense only when electronic imaging is not available within your agency.",
+    "replace": [
+      "over $75",
+      "over $100"
+    ],
+    "values": [
+      75,
+      100
+    ]
+  },
+  "itemized-fares": {
+    "source_id": "41-CFR-2024-301-52.2",
+    "split": "holdout",
+    "shape": "documentation",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-52.2",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "What information must I provide in my travel claim?\n\nYou must provide the following:\n\n(a) An itemized list of expenses and other information (specified in the listing of required standard data elements contained in appendix C of this chapter, and any additional information your agency may specifically require), except:\n\n(1) You may aggregate official travel-related expenses incurred at the TDY location for authorized telephone calls, transit system fares, and parking meter fees, except any individual expenses costing over $75 must be listed separately;\n\n(2) When you are authorized lodgings-plus per diem, you must state the M&IE allowance on a daily basis;\n\n(3) When you are authorized a reduced per diem, you must state the reduced rate your agency authorizes on a daily basis; and\n\n(4) When your agency limits M&IE reimbursement to the prescribed maximum M&IE for the locality concerned, you must state the reduced rate on a daily basis.\n\n(5) Your agency may or may not require itemization of M&IE when reimbursement is limited to either the maximum M&IE locality rate or a reduced M&IE rate is authorized.\n\n(b) The type of leave and the number of hours of leave for each day;\n\n(c) The date of arrival and departure from the TDY station and any non-duty points visited when you travel by an indirect route other than a stopover to change planes or embark/disembark passengers;\n\n(d) A signed statement, “I hereby assign to the United States any rights I may have against other parties in connection with any reimbursable carrier transportation charges described herein,” when you use cash to pay for common carrier transportation.",
+    "replace": [
+      "over $75",
+      "over $95"
+    ],
+    "values": [
+      75,
+      95
+    ]
+  },
+  "appeal": {
+    "source_id": "41-CFR-2024-301-52.11",
+    "split": "adapt",
+    "shape": "documentation",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-52.11",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "What must I do to challenge a disallowed claim?\n\nYou must:\n\n(a) File a new claim.\n\n(b) Provide full itemization for all disallowed items reclaimed.\n\n(c) Provide receipts for all disallowed items reclaimed that require receipts, except that you do not have to provide a receipt if your agency already has the receipt.\n\n(d) Provide a copy of the notice of disallowance.\n\n(e) State the proper authority for your claim if you are challenging your agency's application of the law or statute.\n\n(f) Follow your agency's procedures for challenging disallowed claims.\n\n(g) If after reconsideration by your agency your claim is still denied, you may submit your claim for adjudication to the Civilian Board of Contract Appeals in accordance with 48 CFR part 6104.",
+    "replace": [
+      "except that you do not have to provide a receipt if your agency already has the receipt",
+      "even if your agency already has the receipt"
+    ],
+    "values": [
+      false,
+      true
+    ]
+  },
+  "conference": {
+    "source_id": "41-CFR-2024-301-71.106",
+    "split": "holdout",
+    "shape": "authority",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-71.106",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "Who must sign a trip-by-trip authorization?\n\nThe appropriate official is determined as follows:\n\nUse of cash to procure common carrier transportation | An official at as low an administrative level as permitted by 41 CFR 101-203.2 to ensure adequate consideration and review of the circumstances.\n\nTravel on a Government aircraft | Determined under 41 CFR 101-37.405.\n\nAcceptance of payment from a non-Federal source for travel expenses | An official at as low an administrative level as permitted by 41 CFR Chapter 304 to ensure adequate consideration and review of the circumstances surrounding the offer and acceptance of the payment.\n\nTravel expenses related to attendance at a conference | A senior agency official.\n\nAll other specific authorizations | An official who may issue the employee a general authorization.",
+    "replace": [
+      "A senior agency official.",
+      "The conference program director."
+    ],
+    "values": [
+      "senior agency official",
+      "conference program director"
+    ]
+  },
+  "aircraft": {
+    "source_id": "41-CFR-2024-301-70.901",
+    "split": "holdout",
+    "shape": "authority",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-70.901",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "Who may approve use of our Government aircraft to carry passengers?\n\nYour agency head or their designee must approve the use of your agency's Government aircraft for travel, i.e., for carrying passengers and any crewmembers or qualified non-crewmembers who are also traveling. This approval must be in writing and may be for recurring travel.",
+    "replace": [
+      "agency head or their designee",
+      "agency aviation director or their designee"
+    ],
+    "values": [
+      "agency head",
+      "agency aviation director"
+    ]
+  },
+  "actual-expense": {
+    "source_id": "41-CFR-2024-301-11.301",
+    "split": "holdout",
+    "shape": "authority",
+    "source_url": "https://www.govinfo.gov/content/pkg/CFR-2024-title41-vol4/xml/CFR-2024-title41-vol4.xml",
+    "section": "301-11.301",
+    "licence": "Public domain, US federal regulation",
+    "revision": "2024 annual edition",
+    "body": "Who in my agency can authorize/approve my request for actual expense?\n\nAny official designated by the head of your agency (see § 301-70.201 for when an agency can issue a blanket actual expense authorization).",
+    "replace": [
+      "designated by the head of your agency",
+      "designated by the director of finance"
+    ],
+    "values": [
+      "agency head",
+      "director of finance"
+    ]
+  }
+}
