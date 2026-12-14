@@ -174,11 +174,11 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "https://huggingface.co/theskrtnerd/skillgym-gpt-oss-20b"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
   recipe: "examples/sft/skillgym/sft.yaml"
   command: "modal run examples/sft/skillgym/modal_sft.py --stage train --recipe family11_all_default --seed 7300"           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
+  dataset: "https://huggingface.co/datasets/theskrtnerd/skillgym-desk"           # where your FULL training dataset is, on HuggingFace
   dataset_code: "skillgym/export.py"
   generated_with: ["Nebius Token Factory: zai-org/GLM-5.4", "Nebius Token Factory: openai/gpt-oss-120b", "OpenRouter: z-ai/glm-5.3", "OpenRouter: deepseek/deepseek-v4-pro-0813"]
   eval_command: "python3 -m skillgym.desk.score"
@@ -222,7 +222,7 @@ final_review: false
 #      for example trajectories.tar.gz.
 trajectories: []
 builds_on: ["openai/skills@49f948faa9258a0c61caceaf225e179651397431 (external skill suite)", "Team-ACE/ToolACE@6bda777c88d21e5a204703c1ee45597a8fa4f734 (pilot only)", "openai/gpt-oss-20b", "unsloth/gpt-oss-20b-BF16@5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e", "Leezekun/SOPBench@8790ed7406acbd22270f90bd1c4038de3fc5db8f", "modelcontextprotocol/servers@b502fd9fc711de7285977396db3b8a732d1c9f64", "https://github.com/python/devguide/blob/989a3eaf7453607f22362291dcae4695632c4727/triage/triaging.rst", "https://github.com/alphagov/gds-way/blob/7bc40fbfc06a8b07a6fccc2d83a4dc29885b9ac2/source/standards/incident-management.html.md.erb", "https://github.com/PagerDuty/incident-response-docs/blob/464fc9d3e47e19e9d8da17cec1a41dc09624e95a/docs/training/scribe.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/finance/skills/reconciliation/SKILL.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/sales/skills/route-lead/SKILL.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/customer-support/skills/customer-escalation/SKILL.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/human-resources/skills/onboarding/SKILL.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/legal/skills/triage-nda/SKILL.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f/finance/skills/variance-analysis/SKILL.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/small-business/skills/restock/SKILL.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/legal/skills/vendor-check/SKILL.md", "https://github.com/anthropics/knowledge-work-plugins/blob/93a4bd1e3f6d2fcdb8a826e036fe4a2c2fa006c6/data/skills/validate-data/SKILL.md"]
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
+writeup: "https://huggingface.co/spaces/theskrtnerd/skillgym-halo"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and

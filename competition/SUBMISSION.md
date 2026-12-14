@@ -8,13 +8,15 @@ Across three runs on the same 264 shelf episodes, the base averaged 149 passes a
 
 MCP triggers scored 41/80 for base and 78/80 for the selected model. SOPBench shelf scored 14/189 for base and 50/189 for the selected model.
 
-Serve the merged checkpoint or the BF16 base using the [recorded settings](evidence/serving.txt), then run the scorer from the checkout.
+Serve the [merged checkpoint](https://huggingface.co/theskrtnerd/skillgym-gpt-oss-20b) or the BF16 base using the [recorded settings](evidence/serving.txt), then run the scorer from the checkout.
 
 ```bash
 python3 -m skillgym.desk.score
 ```
 
-The dev requests use separate wording and fixture values. The selected checkpoint passed 247/264 on these seed IDs in the earlier suite. Its errors on the revised cases included incorrect calculations and reviews filed on owner lookups. Held-out extract-validation regressed in the earlier family folds. Modal ran training and evaluation. Nebius and OpenRouter supplied teachers and pilots. The [data card](desk-data-card.json) identifies the procedure sources. The public branch is pending.
+The dev requests use separate wording and fixture values. The selected checkpoint passed 247/264 on these seed IDs in the earlier suite. Its errors on the revised cases included incorrect calculations and reviews filed on owner lookups. Held-out extract-validation regressed in the earlier family folds. Modal ran training and evaluation. Nebius and OpenRouter supplied teachers and pilots. The [data card](desk-data-card.json) identifies the procedure sources. The planned public branch is `work`.
+
+[Full training dataset](https://huggingface.co/datasets/theskrtnerd/skillgym-desk) · [Competition writeup](https://huggingface.co/spaces/theskrtnerd/skillgym-halo)
 
 ## Acknowledgment
 
